@@ -47,7 +47,10 @@ mention it only as a comparison reference.
   Candidates (HDL, SumHer, Popcorn, HDL-L) and the merge checklist are in docs/extending.md.
 - `bin/harmonize_sumstats.py`: column synonyms (STAT never auto-mapped), Z from z → p → beta/se,
   OR → ln OR, N from column → `--n` → cases+controls; drops non-SNVs, A1==A2, missing Z/N, all copies of
-  duplicates, optionally ambiguous; per-trait QC JSON (incl. lambda_gc). Byte-reproducible output
+  duplicates, optionally ambiguous; per-trait QC JSON (incl. lambda_gc). Reads releases as
+  downloaded (2026-12-02): PGC vcf.tsv (`##` lines skipped), Neale round 2 (layout `neale`, split
+  `variant`, needs `--rsid_map_grch37`), FinnGen (`rsids`), N from 2*NEFFDIV2 or Nca+Nco columns;
+  rsID mapping builds keys per chromosome (full Neale file ~10.8 GB peak, HARMONIZE has 12 GB). Byte-reproducible output
   (gzip mtime 0, `%.8g`) — preserve this. Memory: load_input reads only mapped columns (numerics
   parsed while reading, CHR/alleles shared strings), filters use one keep mask; 9.5M rows ~4.4 GB.
 - LDSC = CBIIT/ldsc Python 3 port (branch ldsc313 @128f996, logs "Version 3.0.1"; BigaGWAS uses 1.0.1,

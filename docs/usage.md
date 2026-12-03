@@ -8,7 +8,7 @@ CSV, one row per trait. Only `id` and `sumstats` are required.
 | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `id`                    | short trait ID: starts with a letter; letters, digits, `_ . -`; no `__` (it joins IDs in pair names) and no trailing `_`. Becomes file names and the LAVA phenotype ID.                                            |
 | `sumstats`              | path or URL to the summary statistics (plain or `.gz`; tab, comma or whitespace separated), **or a GWAS Catalog accession** such as `GCST90000016` (see [GWAS Catalog studies](#gwas-catalog-studies))             |
-| `n`                     | total sample size, used **only** if the file has no N column                                                                                                                                                       |
+| `n`                     | total sample size, used **only** if the file has no per-variant N (an N/NEFF column, `NEFFDIV2`, or case and control count columns; see [Sample size](#sample-size-n))                                         |
 | `n_cases`, `n_controls` | binary traits. Used for N when missing, for LAVA's case/control model and for LDSC liability h2                                                                                                                    |
 | `pop_prev`              | population prevalence (binary traits). Adds liability-scale h2 (LDSC) and LAVA `h2_latent`. Needs `n_cases`/`n_controls` or `samp_prev`                                                                            |
 | `samp_prev`             | proportion of cases in the sample, for the liability scale (LDSC, Popcorn). Overrides `n_cases / (n_cases + n_controls)`. Use `0.5` when the file's N is an effective N (e.g. PGC: N = 4 / (1/cases + 1/controls)) |
@@ -78,8 +78,9 @@ never used for the analysis, so:
 - **A file with rsIDs works on any build**, GRCh37 or GRCh38, without liftover.
   GWAS Catalog harmonised files (`hm_rsid`) are recognised automatically, and
   rsIDs with appended alleles (`rs79565750:T:A` as in the GIANT/UKB files,
-  `rs123_A_G`) are cut to the rsID (the alleles come from the allele columns;
-  counted as `snp_id_suffix_removed` in the QC report).
+  `rs123_A_G`) are cut to the rsID (the alleles come from the allele columns),
+  and lists of rsIDs for one variant (`rs111,rs222`, FinnGen) to the first one
+  (both counted as `snp_id_suffix_removed` in the QC report).
 - **A file without rsIDs** (SNP IDs like `1:12345:A:G`, `chr1_12345_G_A`, or no
   SNP column at all) needs an **rsID map** for its build. The harmonizer then
   gives each such variant the rsID at the same chromosome and position with the
@@ -191,6 +192,30 @@ the QC report (and task log) carries `warning_allele_orientation`: check which
 allele the effect refers to. Naming A1 or A2 in `colmap` turns the layout
 detection off. Also check files where "A1" means something else (e.g. PLINK 1.9
 `.assoc` A1 = minor allele, which _is_ the tested allele).
+
+These public releases are read as downloaded, with no `colmap`:
+
+| release                                                                    | what the harmonizer does                                                                                                                                                                                                                                                                                                                                |
+| -------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| PGC `.vcf.tsv` (e.g. bipolar 2021, schizophrenia 2022, anorexia 2019)      | skips the leading `##` metadata lines; `#CHROM`/`CHROM`, `ID`, `A1`/`A2` or `REF`/`ALT` (BETA is of ALT), `IMPINFO`; N from `NEFF`, else 2 × `NEFFDIV2` (both effective N)                                                                                                                                                                                |
+| Ricopili/daner (PGC, iPSYCH: `CHR SNP BP A1 A2 … OR SE P`)                 | N from `Neff`/`N` if present, else per-variant `Nca` + `Nco`, else the samplesheet                                                                                                                                                                                                                                                                       |
+| FinnGen (`#chrom pos ref alt rsids … beta sebeta af_alt`)                  | A1 = `alt`, SNP = first rsID in `rsids`, SE = `sebeta`, EAF = `af_alt`; no N column, so give `n_cases`/`n_controls`                                                                                                                                                                                                                                      |
+| Neale lab UKB round 2 (`*.gwas.imputed_v3.*.tsv.bgz`, `variant` = `chr:pos:ref:alt`) | recognised from its columns (layout `neale` in the QC report): CHR, BP and alleles from `variant`, A1 = alt (Hail's effect allele), EAF from `minor_allele`/`minor_AF`, N from `n_complete_samples`; variants with `low_confidence_variant = true` are removed (`removed.low_confidence_variant`). The IDs are not rsIDs: give `build` GRCh37 and `--rsid_map_grch37` |
+
+Still needs a manual step: a column whose meaning depends on the study, such as
+METAL's `Weight` (map it with `colmap N=Weight` when it is the sample size), and
+archives (extract the member you need from a `.tar` first).
+
+### Sample size (N)
+
+Per variant, the first available of: an N column (`N`, `NEFF`, `OBS_CT`, …),
+2 × `NEFFDIV2`, the sum of case and control count columns (`NCAS`+`NCON`,
+`Nca`+`Nco`, `N_CAS`+`N_CON`), the samplesheet `n`, `n_cases + n_controls`,
+and for GWAS Catalog studies the study's metadata. The source is recorded as
+`n_source` in the QC report. An effective N (`NEFF`, `NEFFDIV2`) gives
+`warning_effective_n`: leave `n_cases`/`n_controls` empty for such a trait
+(with an effective N they would give LAVA and the liability scale the wrong case
+proportion) and use `samp_prev = 0.5` with `pop_prev` for liability-scale h2.
 
 ### Signed Z-score
 

@@ -5,16 +5,19 @@ common layouts, into the gencorr harmonized format (see gencorr_common.py).
 
 What it does, in order (every step is counted in the QC report):
 
- 1. Detect the delimiter (tab, comma or whitespace) and read the header.
+ 1. Skip leading '##' metadata lines (PGC '.vcf.tsv' releases), detect the
+    delimiter (tab, comma or whitespace) and read the header.
  2. Map source columns to standard names using a synonym table
     (COLUMN_SYNONYMS below); --colmap overrides any automatic choice. SAIGE
     (effect = Allele2) and PLINK 2 --glm (A1 may be REF) allele columns are
-    recognised by detect_layout(). Only the mapped columns are then read (IDs
-    and alleles as text, the rest as numbers).
+    recognised by detect_layout(); Neale lab UKB round 2 files (alleles only
+    inside 'variant' = chr:pos:ref:alt) by is_neale(). Only the mapped columns
+    are then read (IDs and alleles as text, the rest as numbers).
  3. Normalise IDs and alleles: upper-case alleles, "rs" IDs lower-cased,
     rsIDs with appended alleles ("rs123:A:G", "rs123_A_G", e.g. GIANT/UKB
-    files) cut to the rsID (the alleles come from the allele columns),
-    "chr" prefix stripped from chromosomes.
+    files) cut to the rsID (the alleles come from the allele columns), lists
+    of rsIDs ("rs1,rs2", FinnGen) cut to the first, "chr" prefix stripped from
+    chromosomes.
  3b. Optional rsID mapping (--rsid-map): rows whose SNP ID is not an rsID
     (e.g. "1:12345:A:G", or no SNP column at all) get the rsID of the variant
     at the same CHR + BP with the same two alleles (either order, or the
@@ -30,9 +33,11 @@ What it does, in order (every step is counted in the QC report):
        beta_se  BETA / SE
     Using P first mirrors what LDSC munge_sumstats.py and LAVA do internally,
     so the Z passed to every method is the same Z the original tools would use.
- 6. Resolve the per-variant N: N column > samplesheet --n > cases + controls >
+ 6. Resolve the per-variant N: N column > 2 * NEFFDIV2 column > case + control
+    count columns (NCAS+NCON, Nca+Nco) > samplesheet --n > cases + controls >
     the study's N from GWAS Catalog metadata (--source-info).
- 7. Drop variants that cannot be used: missing SNP/alleles/Z/N, non-SNV or
+ 7. Drop variants that cannot be used: Neale's low_confidence_variant,
+    missing SNP/alleles/Z/N, non-SNV or
     multi-character alleles, A1 == A2, and (optionally) strand-ambiguous A/T
     and C/G pairs.
  8. Optional QC thresholds (--min-info, --min-maf; off by default). Same rule
@@ -73,8 +78,9 @@ from gencorr_common import HARMONIZED_COLUMNS, NA_VALUES, die, open_text  # noqa
 # Z, a t or a chi-square statistic, so map it explicitly (--colmap Z=STAT) if
 # you know it is a Z.
 COLUMN_SYNONYMS: dict[str, list[str]] = {
+    # rsids: FinnGen (may list several, "rs1,rs2": the first is used)
     "SNP": ["snp", "rsid", "rs_id", "hm_rsid", "variant_id", "markername",
-            "snpid", "snpid_ukb", "rsid_ukb", "id", "marker", "markerid"],
+            "snpid", "snpid_ukb", "rsid_ukb", "id", "marker", "markerid", "rsids"],
     "CHR": ["chr", "chrom", "chromosome", "hm_chrom", "#chrom", "#chr"],
     # genpos last: in REGENIE it is the base-pair position, in BOLT-LMM (which
     # also has BP) a genetic position in cM
@@ -91,15 +97,22 @@ COLUMN_SYNONYMS: dict[str, list[str]] = {
     "Z": ["z", "zscore", "z_score", "z-score", "z_stat"],
     "BETA": ["beta", "hm_beta", "b", "effect", "logor", "log_or", "log_odds"],
     "OR": ["or", "odds_ratio", "hm_odds_ratio"],
-    "SE": ["se", "standard_error", "stderr", "stderrlogor", "se_beta", "log_or_se"],
+    "SE": ["se", "standard_error", "stderr", "stderrlogor", "se_beta", "log_or_se", "sebeta"],
     "P": ["p", "pval", "p_value", "pvalue", "p-value", "p_val", "p.value",
           "p_bolt_lmm", "p_bolt_lmm_inf"],
     # -log10(P) (REGENIE LOG10P, PLINK 2 LOG10_P): used only when there is no P
     "LOG10P": ["log10p", "log10_p", "neg_log10_p", "mlog10p"],
     "N": ["n", "n_total", "nmiss", "n_analyzed", "obs_ct", "n_samples",
-          "sample_size", "neff", "n_eff"],
+          "sample_size", "neff", "n_eff", "n_complete_samples"],
+    # Used only when there is no N column (see resolve_n_columns): half the
+    # effective N (PGC vcf.tsv), and per-variant case and control counts, whose
+    # sum is the total N (Ricopili daner Nca/Nco, PGC NCAS/NCON)
+    "NEFFDIV2": ["neffdiv2"],
+    "NCASES": ["ncas", "nca", "n_cas", "ncases", "n_cases"],
+    "NCONTROLS": ["ncon", "nco", "n_con", "ncontrols", "n_controls"],
+    # af_alt: FinnGen (effect allele = alt)
     "EAF": ["eaf", "effect_allele_frequency", "hm_effect_allele_frequency",
-            "a1freq", "a1_freq", "freq", "frq", "freq1", "af"],
+            "a1freq", "a1_freq", "freq", "frq", "freq1", "af", "af_alt"],
     # no "r2": in some formats it is the model R2 or an LD r2, not imputation INFO
     "INFO": ["info", "info_ukb", "imputation_info", "impinfo", "imputationinfo"],
     # MAF is read only for --min-maf; it is not written to the harmonized file
@@ -108,11 +121,13 @@ COLUMN_SYNONYMS: dict[str, list[str]] = {
 }
 
 EFFECTIVE_N_NAMES = {"neff", "n_eff"}
+AUX_N_COLUMNS = ("NEFFDIV2", "NCASES", "NCONTROLS")   # N sources used only without an N column
 VALID_ALLELES = set("ACGT")
 AMBIGUOUS_PAIRS = {frozenset("AT"), frozenset("CG")}
 RS_PATTERN = re.compile(r"^rs\d+$", re.IGNORECASE)
-# rsID followed by appended fields, e.g. "rs79565750:T:A" (GIANT/UKB) or "rs123_A_G"
-RS_WITH_SUFFIX = re.compile(r"^(rs\d+)[:_]", re.IGNORECASE)
+# rsID followed by appended fields, e.g. "rs79565750:T:A" (GIANT/UKB) or "rs123_A_G",
+# or a list of rsIDs for one variant, e.g. "rs123,rs456" (FinnGen): the first rsID is kept
+RS_WITH_SUFFIX = re.compile(r"^(rs\d+)[:_,;]", re.IGNORECASE)
 COMPLEMENT = str.maketrans("ACGT", "TGCA")
 NON_RSID_WARN_FRACTION = 0.5   # warn when fewer than this share of IDs are rsIDs
 CHISQ_MEDIAN_1DF = stats.chi2.ppf(0.5, 1)  # 0.4549...
@@ -178,8 +193,23 @@ def compression_of(path: Path) -> str:
     return "gzip" if magic == b"\x1f\x8b" else "infer"   # same test as open_text()
 
 
-def detect_separator(path: Path) -> str:
+def count_meta_lines(path: Path) -> int:
+    """Number of leading '##' metadata lines (VCF-style headers, e.g. the PGC
+    '.vcf.tsv' releases: ~70 '##' lines before the '#CHROM ...' header)."""
+    n = 0
     with open_text(path) as fh:
+        for line in fh:
+            if not line.startswith("##"):
+                break
+            n += 1
+    return n
+
+
+def detect_separator(path: Path, skip: int | None = None) -> str:
+    skip = count_meta_lines(path) if skip is None else skip
+    with open_text(path) as fh:
+        for _ in range(skip):
+            fh.readline()
         header = fh.readline()
     if "\t" in header:
         return "\t"
@@ -188,14 +218,18 @@ def detect_separator(path: Path) -> str:
     return r"\s+"
 
 
-def read_table(path: Path, usecols=None, numeric=(), shared=(), chunksize=None) -> pd.DataFrame:
+def read_table(path: Path, usecols=None, numeric=(), shared=(), chunksize=None,
+               transform=None) -> pd.DataFrame:
     """Read a table as strings. usecols limits the columns read; columns in
     numeric are parsed with to_num chunk by chunk, and equal values in the
     low-cardinality columns in shared (CHR, alleles) become one string object,
     so a large file (e.g. a GWAS Catalog file: ~10M rows, 24 columns) never
-    holds every value as its own Python string. Values are unchanged."""
-    sep = detect_separator(path)
-    opts = dict(sep=sep, dtype=str, na_values=NA_VALUES, keep_default_na=False,
+    holds every value as its own Python string. Values are unchanged. Leading
+    '##' metadata lines are skipped. transform(chunk) -> chunk, if given, runs
+    on every chunk (e.g. split_neale_variant)."""
+    skip = count_meta_lines(path)
+    sep = detect_separator(path, skip)
+    opts = dict(sep=sep, dtype=str, na_values=NA_VALUES, keep_default_na=False, skiprows=skip,
                 engine="python" if sep == r"\s+" else "c", compression=compression_of(path))
     if usecols is None and not chunksize:
         return pd.read_csv(path, **opts)
@@ -217,14 +251,16 @@ def read_table(path: Path, usecols=None, numeric=(), shared=(), chunksize=None) 
             values = np.full(len(codes), np.nan, dtype=object)
             values[codes >= 0] = cats[codes[codes >= 0]]
             chunk[c] = pd.Series(values, index=chunk.index, dtype=object)
-        chunks.append(chunk)
+        chunks.append(transform(chunk) if transform else chunk)
     return pd.concat(chunks, ignore_index=True) if chunks else pd.read_csv(path, usecols=usecols, **opts)
 
 
 def read_header(path: Path) -> list[str]:
     """Column names exactly as read_table would name them."""
-    sep = detect_separator(path)
-    return list(pd.read_csv(path, sep=sep, nrows=0, engine="python" if sep == r"\s+" else "c",
+    skip = count_meta_lines(path)
+    sep = detect_separator(path, skip)
+    return list(pd.read_csv(path, sep=sep, nrows=0, skiprows=skip,
+                            engine="python" if sep == r"\s+" else "c",
                             compression=compression_of(path)).columns)
 
 
@@ -261,6 +297,40 @@ def detect_layout(header: list[str]) -> tuple[str | None, dict[str, str]]:
     return None, {}
 
 
+# Neale lab UK Biobank round 2 (*.gwas.imputed_v3.*.tsv.bgz): the alleles exist
+# only inside 'variant' = chr:pos:ref:alt (GRCh37). Hail regresses on the alt
+# allele dosage, so beta is the effect of alt.
+NEALE_REQUIRED = ("variant", "minor_allele", "minor_af", "low_confidence_variant", "n_complete_samples")
+NEALE_DERIVED = {"CHR": "_neale_chr", "BP": "_neale_bp", "A1": "_neale_alt", "A2": "_neale_ref",
+                 "EAF": "_neale_eaf"}
+NEALE_LOW_CONFIDENCE = "_neale_low_confidence"
+
+
+def is_neale(header: list[str]) -> bool:
+    return set(NEALE_REQUIRED) <= set(_lower_to_source(header))
+
+
+def split_neale_variant(chunk: pd.DataFrame, src: dict[str, str]) -> pd.DataFrame:
+    """Add CHR, BP, A1 (= alt, the effect allele), A2 (= ref), EAF (alt
+    frequency, from minor_allele/minor_AF) and the low-confidence flag from a
+    chunk of a Neale round 2 file; drop the helper columns used for them."""
+    parts = chunk[src["variant"]].str.split(":", n=3, expand=True).reindex(columns=range(4))
+
+    def shared(s):   # one string object per distinct value (memory)
+        return s.astype("category").astype(object)
+
+    chunk[NEALE_DERIVED["CHR"]] = shared(parts[0])
+    chunk[NEALE_DERIVED["BP"]] = pd.to_numeric(parts[1], errors="coerce").astype(float)
+    chunk[NEALE_DERIVED["A2"]] = shared(parts[2])
+    chunk[NEALE_DERIVED["A1"]] = shared(parts[3])
+    maf = chunk[src["minor_af"]].astype(float)
+    minor = chunk[src["minor_allele"]]
+    eaf = maf.where(minor == parts[3], 1.0 - maf)
+    chunk[NEALE_DERIVED["EAF"]] = eaf.where(minor.notna())
+    chunk[NEALE_LOW_CONFIDENCE] = chunk[src["low_confidence_variant"]].astype(str).str.lower().eq("true")
+    return chunk.drop(columns=[src["minor_af"], src["minor_allele"], src["low_confidence_variant"]])
+
+
 def map_columns(header: list[str], overrides: dict[str, str]) -> dict[str, str]:
     """Return {standard_name: source_column}. A layout from detect_layout() is
     used unless --colmap (or the GWAS Catalog hm_ set) names A1 or A2."""
@@ -282,6 +352,18 @@ def map_columns(header: list[str], overrides: dict[str, str]) -> dict[str, str]:
         if source not in header:
             die(f"--colmap: column '{source}' not found in header {header}")
         mapping[standard] = source
+    # N sources by priority: N column > 2 * NEFFDIV2 > cases + controls. Lower
+    # ones are not read when a higher one exists (unless named in --colmap).
+    auto = [s for s in AUX_N_COLUMNS if s in mapping and s not in overrides]
+    drop = set()
+    if "N" in mapping:
+        drop |= set(auto)
+    elif "NEFFDIV2" in mapping:
+        drop |= {"NCASES", "NCONTROLS"} & set(auto)
+    if ("NCASES" in mapping) != ("NCONTROLS" in mapping):
+        drop |= {"NCASES", "NCONTROLS"} & set(auto)
+    for s in drop:
+        mapping.pop(s, None)
     # One source column must not feed two standard columns (e.g. 'b' as BETA and SE)
     used = {}
     for standard, source in mapping.items():
@@ -309,8 +391,12 @@ def read_rsid_map(path: Path) -> pd.DataFrame:
     '#CHROM POS ID REF ALT' works) and optionally A1/A2. Only rsID rows are kept."""
     name = path.name.lower()
     if name.endswith((".bim", ".bim.gz")):
-        df = pd.read_csv(path, sep=r"\s+", header=None, dtype=str, compression=compression_of(path),
-                         names=["CHR", "SNP", "CM", "BP", "A1", "A2"]).drop(columns="CM")
+        # CHR and alleles as categories: one string object per distinct value (memory)
+        df = pd.read_csv(path, sep=r"\s+", header=None, compression=compression_of(path),
+                         names=["CHR", "SNP", "CM", "BP", "A1", "A2"],
+                         usecols=["CHR", "SNP", "BP", "A1", "A2"],
+                         dtype={"CHR": "category", "SNP": str, "BP": str,
+                                "A1": "category", "A2": "category"})
     else:
         raw = read_table(path)
         lower = {c.strip().lower(): c for c in raw.columns}
@@ -327,17 +413,25 @@ def read_rsid_map(path: Path) -> pd.DataFrame:
             pick.pop("A1", None)
             pick.pop("A2", None)
         df = pd.DataFrame({std: raw[src] for std, src in pick.items()})
-    df["CHR"] = df["CHR"].str.strip().str.replace(r"^chr", "", regex=True, case=False)
+    df["CHR"] = _per_value(df["CHR"], lambda v: re.sub(r"^chr", "", v.strip(), flags=re.IGNORECASE))
     df["BP"] = pd.to_numeric(df["BP"], errors="coerce")
     df["SNP"] = df["SNP"].str.strip().str.lower()
     df = df[df["SNP"].str.match(RS_PATTERN, na=False) & df["BP"].notna()].copy()
     df["BP"] = df["BP"].astype("int64")
     for allele in ("A1", "A2"):
         if allele in df.columns:
-            df[allele] = df[allele].str.strip().str.upper()
+            df[allele] = _per_value(df[allele], lambda v: v.strip().upper())
     if df.empty:
         die(f"rsID map {path.name}: no rows with an rsID and a position")
     return df.reset_index(drop=True)
+
+
+def _per_value(series: pd.Series, fn) -> pd.Series:
+    """fn applied once per distinct value of a low-cardinality column (CHR,
+    alleles); equal results share one string object instead of one per row."""
+    if isinstance(series.dtype, pd.CategoricalDtype):
+        series = series.astype(object)
+    return series.map({v: fn(v) for v in pd.unique(series.dropna())})
 
 
 def _allele_pair(a1: pd.Series, a2: pd.Series) -> pd.Series:
@@ -349,28 +443,41 @@ def _allele_pair(a1: pd.Series, a2: pd.Series) -> pd.Series:
 def assign_rsids(out: pd.DataFrame, rsid_map: pd.DataFrame) -> tuple[pd.DataFrame, dict]:
     """Give rows without an rsID the rsID at the same CHR + BP with the same
     alleles (either order, or the complementary strand). If the map has no
-    alleles, match on position only, skipping positions with several rsIDs."""
+    alleles, match on position only, skipping positions with several rsIDs.
+    Keys are built one chromosome at a time, so only one chromosome's key
+    strings exist at once (a 14M-row file against a 10M-row map)."""
     need = ~out["SNP"].str.match(RS_PATTERN, na=False)
     info = {"rows_without_rsid": int(need.sum()), "mapped": 0}
     q = out.loc[need & out["CHR"].notna() & out["BP"].notna(), ["CHR", "BP", "A1", "A2"]]
+    with_alleles = {"A1", "A2"} <= set(rsid_map.columns)
     if not q.empty:
-        pos = q["CHR"].astype(str) + ":" + q["BP"].astype("int64").astype(str)
-        mpos = rsid_map["CHR"].astype(str) + ":" + rsid_map["BP"].astype(str)
-        if {"A1", "A2"} <= set(rsid_map.columns):
-            mkey = mpos + ":" + _allele_pair(rsid_map["A1"], rsid_map["A2"])
-            lut = pd.Series(rsid_map["SNP"].to_numpy(), index=mkey.to_numpy())
+        info["matched_by"] = (
+            "chr, position and alleles (either order or strand)" if with_alleles else
+            "chr and position (map has no alleles; positions with several rsIDs skipped)")
+    hits = []
+    map_rows = rsid_map.groupby(rsid_map["CHR"].astype(str), sort=False).indices
+    for chrom, rows in q.groupby(q["CHR"].astype(str), sort=False).indices.items():
+        if chrom not in map_rows:
+            continue
+        qq = q.iloc[rows]
+        m = rsid_map.iloc[map_rows[chrom]]
+        pos = qq["BP"].astype("int64").astype(str)
+        mpos = m["BP"].astype(str)
+        if with_alleles:
+            mkey = mpos + ":" + _allele_pair(m["A1"], m["A2"])
+            lut = pd.Series(m["SNP"].to_numpy(), index=mkey.to_numpy())
             lut = lut[~lut.index.duplicated(keep="first")]
-            fwd = pos + ":" + _allele_pair(q["A1"], q["A2"])
-            rev = pos + ":" + _allele_pair(q["A1"].str.translate(COMPLEMENT),
-                                           q["A2"].str.translate(COMPLEMENT))
+            fwd = pos + ":" + _allele_pair(qq["A1"], qq["A2"])
+            rev = pos + ":" + _allele_pair(qq["A1"].str.translate(COMPLEMENT),
+                                           qq["A2"].str.translate(COMPLEMENT))
             hit = fwd.map(lut).combine_first(rev.map(lut))
-            info["matched_by"] = "chr, position and alleles (either order or strand)"
         else:
             unique = ~mpos.duplicated(keep=False)
-            lut = pd.Series(rsid_map.loc[unique, "SNP"].to_numpy(), index=mpos[unique].to_numpy())
+            lut = pd.Series(m.loc[unique, "SNP"].to_numpy(), index=mpos[unique].to_numpy())
             hit = pos.map(lut)
-            info["matched_by"] = "chr and position (map has no alleles; positions with several rsIDs skipped)"
-        hit = hit.dropna()
+        hits.append(hit.dropna())
+    if hits:
+        hit = pd.concat(hits)
         out.loc[hit.index, "SNP"] = hit
         info["mapped"] = int(len(hit))
     info["unmatched"] = info["rows_without_rsid"] - info["mapped"]
@@ -441,7 +548,9 @@ def harmonize(raw: pd.DataFrame, mapping: dict[str, str], *, n=None, n_cases=Non
 
     header = raw.attrs.get("header", list(raw.columns))
     layout, layout_cols = detect_layout(header)
-    if layout and all(mapping.get(k) == v for k, v in layout_cols.items()):
+    if raw.attrs.get("layout"):                       # set by the reader (load_neale)
+        qc["layout"] = raw.attrs["layout"]
+    elif layout and all(mapping.get(k) == v for k, v in layout_cols.items()):
         qc["layout"] = layout
     elif (mapping["A1"].strip().lower() == "allele1" and mapping["A2"].strip().lower() == "allele2"
           and "markername" not in _lower_to_source(header)):
@@ -502,11 +611,21 @@ def harmonize(raw: pd.DataFrame, mapping: dict[str, str], *, n=None, n_cases=Non
     out["SE"] = se if se is not None else np.nan
 
     # ---- N --------------------------------------------------------------- #
-    ncol = to_num(col("N"))
-    if ncol is not None and mapping["N"].lower() in EFFECTIVE_N_NAMES:
+    # per-variant N: N column > 2 * NEFFDIV2 > cases + controls columns
+    # (map_columns keeps only the highest of these that the file has)
+    ncol, n_label, effective = to_num(col("N")), mapping.get("N"), False
+    if ncol is not None:
+        effective = mapping["N"].lower() in EFFECTIVE_N_NAMES
+    elif "NEFFDIV2" in mapping:
+        ncol, n_label, effective = 2 * to_num(col("NEFFDIV2")), f"2*{mapping['NEFFDIV2']}", True
+    elif "NCASES" in mapping and "NCONTROLS" in mapping:
+        ncol = to_num(col("NCASES")) + to_num(col("NCONTROLS"))
+        n_label = f"{mapping['NCASES']}+{mapping['NCONTROLS']}"
+    if effective:
         qc["warning_effective_n"] = (
-            f"N taken from '{mapping['N']}' (effective sample size). LDSC "
-            "liability-scale h2 assumes total N; check this is intended.")
+            f"N taken from '{n_label}' (effective sample size). LDSC liability-scale h2 "
+            "then needs samp_prev 0.5, and n_cases/n_controls should be left empty "
+            "(they would give LAVA and LDSC the wrong case proportion).")
     fallback_n = n
     if fallback_n is None and n_cases is not None and n_controls is not None:
         fallback_n = n_cases + n_controls
@@ -514,7 +633,7 @@ def harmonize(raw: pd.DataFrame, mapping: dict[str, str], *, n=None, n_cases=Non
         out["N"] = ncol
         if fallback_n is not None:
             out["N"] = out["N"].fillna(fallback_n)
-        qc["n_source"] = f"column:{mapping['N']}"
+        qc["n_source"] = f"column:{n_label}"
     elif fallback_n is not None:
         out["N"] = float(fallback_n)
         qc["n_source"] = "samplesheet"
@@ -550,6 +669,11 @@ def harmonize(raw: pd.DataFrame, mapping: dict[str, str], *, n=None, n_cases=Non
         qc["removed"][reason] = int(mask.sum())
         keep &= ~mask
 
+    low_conf = raw.attrs.get("low_confidence")
+    if low_conf in raw:
+        # Neale's flag (minor AF < 0.001, or expected case minor allele count < 25);
+        # Neale's own LDSC files leave these variants out too
+        drop(raw[low_conf], "low_confidence_variant")
     if rsid_map is not None:
         drop(~out["SNP"].str.match(RS_PATTERN, na=False), "no_rsid_after_mapping")
     drop(out["SNP"].isna() | (out["SNP"] == ""), "missing_snp")
@@ -623,12 +747,32 @@ def load_input(path: Path, overrides: dict[str, str], gwas_catalog=False,
     if gwas_catalog:
         overrides = {**gwas_catalog_overrides(header), **overrides}   # --colmap wins
     mapping = map_columns(header, overrides)
+    if is_neale(header) and not {"SNP", "CHR", "BP", "A1", "A2", "EAF"} & set(overrides):
+        return load_neale(path, header, mapping, chunksize)
     usecols = list(dict.fromkeys(mapping.values()))
     numeric = [c for c in usecols
                if not any(std in STRING_COLUMNS for std, src in mapping.items() if src == c)]
     shared = [mapping[s] for s in ("CHR", "A1", "A2", "ALT") if s in mapping and mapping[s] not in numeric]
     raw = read_table(path, usecols=usecols, numeric=numeric, shared=shared, chunksize=chunksize)
     raw.attrs["header"] = header
+    return raw, mapping
+
+
+def load_neale(path: Path, header: list[str], mapping: dict[str, str],
+               chunksize=None) -> tuple[pd.DataFrame, dict[str, str]]:
+    """load_input() for a Neale round 2 file: N, BETA, SE, P as mapped; SNP =
+    variant (chr:pos:ref:alt, to be mapped to rsIDs with --rsid-map); CHR, BP,
+    alleles and EAF from split_neale_variant()."""
+    src = _lower_to_source(header)
+    mapping = {k: v for k, v in mapping.items() if k not in {"SNP", "ALT", "MAF", *NEALE_DERIVED}}
+    helpers = [src["minor_af"], src["minor_allele"], src["low_confidence_variant"]]
+    numeric = list(dict.fromkeys([*mapping.values(), src["minor_af"]]))
+    usecols = list(dict.fromkeys([src["variant"], *numeric, *helpers]))
+    raw = read_table(path, usecols=usecols, numeric=numeric,
+                     shared=[src["minor_allele"], src["low_confidence_variant"]], chunksize=chunksize,
+                     transform=lambda chunk: split_neale_variant(chunk, src))
+    mapping = {"SNP": src["variant"], **NEALE_DERIVED, **mapping}
+    raw.attrs.update(header=header, layout="neale", low_confidence=NEALE_LOW_CONFIDENCE)
     return raw, mapping
 
 
