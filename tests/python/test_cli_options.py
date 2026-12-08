@@ -67,14 +67,21 @@ requires_ldak = pytest.mark.skipif(not have_image(LDAK_IMAGE),
 
 def test_save_options_false_on_the_command_line(tmp_path):
     out = run_stub(tmp_path, "false", "--methods", "ldsc,lava",
-                   "--save_intermediates", "false", "--save_harmonized", "false")
+                   "--save_intermediates", "false", "--save_harmonized", "false",
+                   "--save_run_inputs", "false")
     assert not (out / "lava" / "chunks").exists()
     assert all(f.name.endswith(".qc.json") for f in (out / "harmonized").iterdir())
+    assert not list((out / "pipeline_info").glob("run_inputs_*"))
 
 
 def test_save_options_true_on_the_command_line(tmp_path):
     out = run_stub(tmp_path, "true", "--methods", "ldsc,lava", "--save_intermediates", "true")
     assert (out / "lava" / "chunks").exists()
+    # --save_run_inputs is on by default
+    run_inputs = list((out / "pipeline_info").glob("run_inputs_*"))
+    assert len(run_inputs) == 1
+    assert (run_inputs[0] / "samplesheet.csv").exists()
+    assert "commit:" in (run_inputs[0] / "run.txt").read_text()
 
 
 def test_numeric_qc_options_on_the_command_line(tmp_path):

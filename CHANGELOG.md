@@ -34,6 +34,7 @@ Initial version.
   - `confidence` gains two coverage rules, relative to each method's reference: `snp_fraction` < 0.5 → `not_interpretable` (LDSC and SumHer), `block_coverage` < 0.9 → `low` (LDSC). `LDSC_H2` writes `<id>.coverage.log` (`bin/ldsc_coverage.py`); `ldsc_h2.tsv` and the `extra` of LDSC/SumHer rows carry the values. Catches targeted-array, exome-imputed, regional or truncated GWAS.
   - LAVA: `extra.in_mhc` on every row (`--lava_mhc_region`, default `6:25000000-34000000`, GRCh37); `--lava_exclude_mhc` skips those loci (status `excluded_mhc`).
   - Samplesheet column `samp_prev` (sample case proportion) for liability-scale h2 in LDSC and Popcorn, e.g. `0.5` for an effective N; `pop_prev` now needs `samp_prev` or `n_cases`/`n_controls`.
+- `--save_run_inputs` (default on): each launch copies its samplesheet (and `--pairs` / `--popcorn_cfiles` tables), every config file Nextflow read (secrets redacted) and a `run.txt` (command line, profile, pipeline commit, also for local checkouts) to `pipeline_info/run_inputs_<timestamp>/`. Before, the output folder recorded only the samplesheet path and parameters, not the settings from `-c` configs.
 - BigaGWAS comparison kit (`tests/bigagwas/`, `docs/bigagwas_comparison.md`); LDSC and LAVA reproduce BigaGWAS jobs 966, 967, 971 and 972.
 - Tests: Python unit + oracle tests against LDSC and LAVA; nf-test module tests for all 13 local modules (real-data + stub), function and pipeline tests.
 

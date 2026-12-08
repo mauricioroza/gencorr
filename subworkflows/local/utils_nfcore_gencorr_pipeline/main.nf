@@ -185,6 +185,13 @@ workflow PIPELINE_INITIALISATION {
         popcornScoreSources(params, params.popcorn_cfiles ? readPopcornCfiles(params.popcorn_cfiles as String) : [], cross_ancestries)
     }
 
+    //
+    // Keep the samplesheet, tables and config files of this launch with the results
+    //
+    if (params.save_run_inputs.toString() == 'true') {
+        saveRunInputs("${outdir}/pipeline_info/run_inputs_${params.trace_report_suffix}", input as String)
+    }
+
     emit:
     samplesheet = channel.fromList(samples)                                        // [ meta, sumstats ]
     pairs       = channel.fromList(pair_list.collect { p -> [ meta_by_id[p[0]], meta_by_id[p[1]] ] }) // [ meta1, meta2 ]
@@ -339,6 +346,82 @@ def readPairsFile(String path) {
         error("--pairs: header must start with trait1,trait2 (got ${header})")
     }
     return lines.drop(1).collect { line -> line.split(/[,\t]/).collect { x -> x.trim() }.take(2) }
+}
+
+//
+// --save_run_inputs: copy what defines this launch to <dir> (pipeline_info/
+// run_inputs_<timestamp>/), so a run can be reconstructed from its output folder:
+//   samplesheet.<ext>, pairs.<ext>, popcorn_cfiles.<ext>  the tables given (as read)
+//   config/NN_<name>   every config file Nextflow read, in order (later ones
+//                      override earlier ones), secrets redacted (redactConfigText)
+//   run.txt            command line, profile, pipeline commit, Nextflow version, paths
+// Files included from a config (conf/*.config of the pipeline) are not copied:
+// they are fixed by the pipeline commit in run.txt.
+//
+def saveRunInputs(String dir, String input) {
+    file("${dir}/config").mkdirs()
+    def tables = [ samplesheet: input, pairs: params.pairs, popcorn_cfiles: params.popcorn_cfiles ]
+    tables.findAll { _role, path -> path }.each { role, path ->
+        def src = file(path as String)
+        file("${dir}/${role}.${src.extension ?: 'txt'}").text = src.text
+    }
+    def configs = workflow.configFiles ?: []
+    configs.eachWithIndex { cfg, i ->
+        file("${dir}/config/${String.format('%02d', i + 1)}_${cfg.name}").text = redactConfigText(cfg.text)
+    }
+    def commit = workflow.commitId ?: gitCommit(workflow.projectDir)
+    def lines = [
+        "command:          ${workflow.commandLine}",
+        "profile:          ${workflow.profile}",
+        "pipeline:         ${workflow.manifest.name} ${workflow.manifest.version}",
+        "revision:         ${workflow.revision ?: '-'}",
+        "commit:           ${commit ?: 'unknown (not a git checkout)'}",
+        "nextflow:         ${workflow.nextflow.version}",
+        "container engine: ${workflow.containerEngine ?: '-'}",
+        "run name:         ${workflow.runName} (session ${workflow.sessionId}, resume: ${workflow.resume})",
+        "started:          ${workflow.start}",
+        "project dir:      ${workflow.projectDir}",
+        "launch dir:       ${workflow.launchDir}",
+        "work dir:         ${workflow.workDir}",
+        "",
+        "tables (copied here):"
+    ] + tables.findAll { _role, path -> path }.collect { role, path -> "  ${role}: ${path}" } + [
+        "",
+        "config files, in the order read (copied to config/):"
+    ] + configs.collect { cfg -> "  ${cfg}" }
+    file("${dir}/run.txt").text = lines.join('\n') + '\n'
+}
+
+//
+// Config text with the value of any setting whose name contains secret, token,
+// password or access/api key replaced by '<redacted>' (aws.secretKey,
+// tower.accessToken, env { GITHUB_TOKEN = ... }, ...).
+//
+def redactConfigText(String text) {
+    def name  = '[\\w.]*(?:secret|token|password|passwd|accesskey|apikey|api_key)\\w*'
+    def value = '(?:\'[^\']*\'|"[^"]*"|[^\\s}]+)'
+    def secret = "(?i)(\\b${name}\\s*=\\s*)${value}".toString()
+    return text.readLines().collect { line -> line.replaceAll(secret, '$1\'<redacted>\'') }.join('\n') + '\n'
+}
+
+//
+// Commit of the pipeline checkout when it was not run as a revision
+// (nextflow run /path/to/main.nf); null when it is not a git checkout.
+//
+def gitCommit(projectDir) {
+    try {
+        def head = ['git', '-C', projectDir.toString(), 'rev-parse', 'HEAD'].execute()
+        def sha  = head.text.trim()
+        if (head.waitFor() != 0 || !sha) {
+            return null
+        }
+        def status = ['git', '-C', projectDir.toString(), 'status', '--porcelain', '--untracked-files=no'].execute()
+        def dirty  = status.text.trim()
+        status.waitFor()
+        return dirty ? "${sha} (with uncommitted changes)" : sha
+    } catch (Exception _e) {
+        return null
+    }
 }
 
 //

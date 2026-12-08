@@ -258,6 +258,34 @@ nextflow_function {
         }
     }
 
+    test("redactConfigText: secret values replaced, other settings kept") {
+        function "redactConfigText"
+        when {
+            function {
+                """
+                input[0] = '''aws {
+                    accessKey = 'AKIA123'
+                    secretKey = "abc def"
+                    region    = 'eu-west-1'
+                }
+                tower.accessToken = tok123
+                env { GITHUB_TOKEN = 'ghp_x' }
+                process.memory = '6.GB'
+                '''
+                """
+            }
+        }
+        then {
+            assert function.success
+            def out = function.result
+            assert !['AKIA123', 'abc def', 'tok123', 'ghp_x'].any { s -> out.contains(s) }
+            assert out.contains("accessKey = '<redacted>'")
+            assert out.contains("env { GITHUB_TOKEN = '<redacted>' }")
+            assert out.contains("region    = 'eu-west-1'")
+            assert out.contains("process.memory = '6.GB'")
+        }
+    }
+
     test("validateSamples: pop_prev without a sample prevalence fails") {
         function "validateSamples"
         when {

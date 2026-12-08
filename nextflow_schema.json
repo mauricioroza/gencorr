@@ -68,6 +68,13 @@
                     "description": "Publish munged LDSC files and per-chunk LAVA tables.",
                     "default": false,
                     "fa_icon": "fas fa-save"
+                },
+                "save_run_inputs": {
+                    "type": "boolean",
+                    "description": "Copy the samplesheet, pairs/score-file tables and config files of each launch to pipeline_info/run_inputs_<timestamp>/, with the command line and pipeline commit.",
+                    "help_text": "Config lines that set a secret, token, password or access key are written with the value replaced by '<redacted>'. Set to false if even the redacted configs should not be kept with the results.",
+                    "default": true,
+                    "fa_icon": "fas fa-save"
                 }
             }
         },

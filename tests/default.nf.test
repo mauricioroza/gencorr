@@ -23,7 +23,9 @@ nextflow_pipeline {
                 "${r.method}|${r.trait1}|${r.trait2}|${r.locus}|${r.status}|${rg}"
             }
             def stable_path = getAllFilesFromDir(params.outdir, relative: true, includeDir: true,
-                ignore: ['pipeline_info/*.{html,json,txt}'])
+                ignore: ['pipeline_info/*.{html,json,txt}', 'pipeline_info/run_inputs_*', 'pipeline_info/run_inputs_*/**'])
+            // --save_run_inputs (default true): one folder per launch, named like the execution reports
+            def run_inputs = new File("$outputDir/pipeline_info").listFiles().findAll { f -> f.name.startsWith('run_inputs_') }
             assert workflow.success
             assertAll(
                 // every pair analysed by LDSC; 6 pairs x 10 loci for LAVA
@@ -37,6 +39,10 @@ nextflow_pipeline {
                 { assert rows.findAll { it.scope == 'global' && it.status == 'ok' }
                              .every { it.confidence in ['trusted', 'low', 'not_interpretable'] } },
                 { assert rows.findAll { it.scope == 'local' }.every { it.confidence == 'NA' } },
+                { assert run_inputs.size() == 1 },
+                { assert new File(run_inputs[0], 'samplesheet.csv').text == new File('tests/data/samplesheet.csv').text },
+                { assert new File(run_inputs[0], 'run.txt').text.contains('command:') },
+                { assert new File(run_inputs[0], 'config').listFiles().any { f -> f.name.endsWith('_nextflow.config') } },
                 { assert snapshot(
                     // tool versions from the "versions" topic (nf-core template);
                     // pinned identically in the container and environment.yml files

@@ -26,8 +26,24 @@ results/
 │   └── logs/                      Popcorn output per pair: <pair>.popcorn, .popcorn.o.log, .popcorn.e.log
 └── pipeline_info/
     ├── gencorr_software_versions.yml   exact tool versions used by every process
-    └── execution_{report,timeline,trace}_*.html/txt, pipeline_dag_*.html, params_*.json
+    ├── execution_{report,timeline,trace}_*.html/txt, pipeline_dag_*.html, params_*.json
+    └── run_inputs_<timestamp>/         what defined each launch (--save_run_inputs, default on)
+        ├── samplesheet.csv             the samplesheet as read (+ pairs.*, popcorn_cfiles.* when given)
+        ├── config/NN_<name>            every config file Nextflow read, in order; secrets redacted
+        └── run.txt                     command line, profile, pipeline commit, Nextflow version, paths
 ```
+
+Each launch, including each `-resume`, writes its own `run_inputs_<timestamp>/`
+with the same timestamp as its execution report. `params_*.json` alone records
+the samplesheet's path and the parameters, not the samplesheet itself nor the
+settings that come from `-c` config files; `run_inputs_*` keeps both, so a run
+can be repeated from its output folder. Files that the pipeline's own config
+includes (`conf/*.config`) are not copied: the commit in `run.txt` fixes them.
+When the pipeline is run from a local checkout (`nextflow run /path/main.nf`),
+`run.txt` gives that checkout's commit and says if it had uncommitted changes.
+Config lines that set a secret, token, password or access key are copied with the
+value replaced by `'<redacted>'`; use `--save_run_inputs false` to keep no
+configs with the results.
 
 ## The standard results table
 
