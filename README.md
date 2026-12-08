@@ -100,14 +100,14 @@ or log in to ghcr.io with access to it:
 docker build -t ghcr.io/mauricioroza/gencorr-tools:0.1.0 containers/gencorr-tools
 ```
 
-The LDSC, SumHer and Popcorn images (`ghcr.io/mauricioroza/gencorr-ldsc:3.0.1-128f996`,
+The LDSC, SumHer, Popcorn and Mendelian randomization images
+(`ghcr.io/mauricioroza/gencorr-ldsc:3.0.1-128f996`,
 `ghcr.io/mauricioroza/gencorr-ldak:6.1`,
-`ghcr.io/mauricioroza/gencorr-popcorn:1.0.0-20a29e8`, all GPL-3.0) are
+`ghcr.io/mauricioroza/gencorr-popcorn:1.0.0-20a29e8`,
+`ghcr.io/mauricioroza/gencorr-mr:0.10.0-1.90b6.21`, all GPL) are
 published on ghcr.io and pulled automatically; their recipes are in
-[containers/](containers/). The Mendelian randomization image
-(`ghcr.io/mauricioroza/gencorr-mr:0.10.0-1.90b6.21`, MendelianRandomization +
-PLINK 1.9, GPL) is not on ghcr.io yet: build it locally. If a pull fails
-(`denied` / `unauthorized`), build all of them locally under the same names:
+[containers/](containers/). If a pull fails (`denied` / `unauthorized`),
+build all of them locally under the same names:
 
 ```bash
 for d in ldsc:3.0.1-128f996 ldak:6.1 popcorn:1.0.0-20a29e8 mr:0.10.0-1.90b6.21 tools:0.1.0; do

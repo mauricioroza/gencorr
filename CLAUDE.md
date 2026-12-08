@@ -75,7 +75,8 @@ mention it only as a comparison reference.
   Egger t-dist, weighted median, MBE, conmix with 10,000-step grid; seeds per exposure/outcome/estimator
   like run_lava.R; palindromes TwoSampleMR action 2) -> MR_SUMMARISE (LDSC sampling corr, FDR per
   estimator). Image `ghcr.io/mauricioroza/gencorr-mr:0.10.0-1.90b6.21` (GPL, public OK, amd64 only;
-  built locally, NOT pushed). `--mr_pval` is a string param (CLI `5e-8` stays text, schema rejects it
+  pushed to ghcr.io 2026-12-08, digest sha256:7c8d2f89…; created private, user may make it public).
+  `--mr_pval` is a string param (CLI `5e-8` stays text, schema rejects it
   as number). Oracle tests run inside the MR image (no R locally). TwoSampleMR 0.7.14 cross-check:
   instruments/alignment/IVW/Egger identical; weighted median differs by design (weights).
 - QC: `--min_info` / `--min_maf` (0 = off; drop when value ≤ threshold, keep missing, warn if column absent).
