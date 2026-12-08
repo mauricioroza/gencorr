@@ -94,6 +94,56 @@ nextflow_function {
         }
     }
 
+    test("mrOrderedPairs: both -> exposure/outcome in both directions") {
+        function "mrOrderedPairs"
+        when {
+            function {
+                """
+                input[0] = [ id: 'a' ]
+                input[1] = [ id: 'b' ]
+                input[2] = 'both'
+                """
+            }
+        }
+        then {
+            assert function.success
+            assert function.result.collect { p -> p.collect { m -> m.id } } == [['a', 'b'], ['b', 'a']]
+        }
+    }
+
+    test("mrOrderedPairs: forward -> trait1 is the exposure") {
+        function "mrOrderedPairs"
+        when {
+            function {
+                """
+                input[0] = [ id: 'a' ]
+                input[1] = [ id: 'b' ]
+                input[2] = 'forward'
+                """
+            }
+        }
+        then {
+            assert function.success
+            assert function.result.collect { p -> p.collect { m -> m.id } } == [['a', 'b']]
+        }
+    }
+
+    test("mrOrderedPairs: unknown direction fails") {
+        function "mrOrderedPairs"
+        when {
+            function {
+                """
+                input[0] = [ id: 'a' ]
+                input[1] = [ id: 'b' ]
+                input[2] = 'reverse'
+                """
+            }
+        }
+        then {
+            assert function.failed
+        }
+    }
+
     test("validatePopcornAncestries: score-file order is kept") {
         function "validatePopcornAncestries"
         when {

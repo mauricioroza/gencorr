@@ -39,7 +39,19 @@ def methodRegistry() {
         // Popcorn estimates the CROSS-ancestry pairs (the others take same-ancestry pairs)
         // (score files per ancestry pair are checked in popcornScoreSources)
         popcorn: [ scope: 'global', required_params: [],                    ancestry_params: [],                 conda_ok: false, cross_ancestry: true ],
+        // Mendelian randomization: directional pairs, own results table (results: 'mr')
+        mr: [ scope: 'global', required_params: ['mr_clump_ref'],           ancestry_params: ['mr_clump_ref'],   conda_ok: true, results: 'mr' ],
     ]
+}
+
+// Mendelian randomization pairs are directional: [ exposure, outcome ].
+//   both    : each (unordered) pair in both directions
+//   forward : trait1 -> trait2 as given (pair_mode target: target -> other trait)
+def mrOrderedPairs(Map m1, Map m2, String direction) {
+    if (!(direction in ['both', 'forward'])) {
+        error("--mr_direction must be 'both' or 'forward' (got '${direction}').")
+    }
+    return direction == 'both' ? [ [ m1, m2 ], [ m2, m1 ] ] : [ [ m1, m2 ] ]
 }
 
 // GWAS ancestry of a trait (samplesheet column 'ancestry'; default EUR)
@@ -456,10 +468,43 @@ def validateGencorrParams(Map p, String profile) {
     if (!(p.lava_snp_set in ['pairwise', 'joint'])) {
         error("--lava_snp_set must be 'pairwise' or 'joint' (got '${p.lava_snp_set}').")
     }
+    if ('mr' in methods) {
+        validateMrParams(p)
+    }
     if (supportedAncestries().any { a -> p[ancestryParam('ldsc_ld', a)] } && !p.ldsc_merge_alleles && 'ldsc' in methods) {
         log.warn "No --ldsc_merge_alleles given. LDSC fails a pair when an rsID has different alleles in the two traits; the usual choice is w_hm3.snplist."
     }
     return methods
+}
+
+//
+// Mendelian randomization options (docs/mr.md). Numbers may arrive as text from
+// the command line, so they are cast before comparing.
+//
+def validateMrParams(Map p) {
+    if (!(p.mr_direction in ['both', 'forward'])) {
+        error("--mr_direction must be 'both' or 'forward' (got '${p.mr_direction}').")
+    }
+    if (!(p.mr_palindromic in ['infer', 'drop'])) {
+        error("--mr_palindromic must be 'infer' or 'drop' (got '${p.mr_palindromic}').")
+    }
+    def known = ['ivw', 'egger', 'weighted_median', 'weighted_mode', 'conmix']
+    def est   = (p.mr_estimators ?: '').toString().tokenize(',').collect { e -> e.trim() }
+    if (!est || est.any { e -> !(e in known) }) {
+        error("--mr_estimators must be a comma-separated subset of ${known.join(', ')} (got '${p.mr_estimators}').")
+    }
+    def pval = p.mr_pval as double
+    if (pval <= 0 || pval >= 1) {
+        error("--mr_pval must be between 0 and 1 (got ${p.mr_pval}).")
+    }
+    def r2 = p.mr_clump_r2 as double
+    if (r2 <= 0 || r2 >= 1) {
+        error("--mr_clump_r2 must be between 0 and 1 (got ${p.mr_clump_r2}).")
+    }
+    def tol = p.mr_eaf_tolerance as double
+    if (tol < 0 || tol >= 0.5) {
+        error("--mr_eaf_tolerance must be in [0, 0.5) (got ${p.mr_eaf_tolerance}).")
+    }
 }
 
 //

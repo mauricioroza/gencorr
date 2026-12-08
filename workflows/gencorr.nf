@@ -19,9 +19,10 @@ include { METHOD_LDSC                 } from '../subworkflows/local/method_ldsc'
 include { METHOD_LAVA                 } from '../subworkflows/local/method_lava'
 include { METHOD_SUMHER               } from '../subworkflows/local/method_sumher'
 include { METHOD_POPCORN              } from '../subworkflows/local/method_popcorn'
+include { METHOD_MR                   } from '../subworkflows/local/method_mr'
 include { softwareVersionsToYAML      } from '../subworkflows/nf-core/utils_nfcore_pipeline'
 include { traitAncestry; ancestryParam; ancestrySetting; supportedAncestries; isMultiAncestryPair; methodRegistry;
-          popcornScoreSources; readPopcornCfiles } from '../subworkflows/local/utils_nfcore_gencorr_pipeline'
+          popcornScoreSources; readPopcornCfiles; mrOrderedPairs } from '../subworkflows/local/utils_nfcore_gencorr_pipeline'
 
 workflow GENCORR {
 
@@ -81,15 +82,18 @@ workflow GENCORR {
     //   every method on pairs with an ancestry MULTI trait                 -> multi_ancestry
     // Each method gets only the traits of the pairs it takes (traitsInPairs), so
     // no trait is exported or munged for a method that will not use it.
-    def same_methods  = methods.findAll { m -> !methodRegistry()[m].cross_ancestry }
-    def cross_methods = methods.findAll { m ->  methodRegistry()[m].cross_ancestry }
+    // MR (results: 'mr') writes its own table, so its status rows are made in 2e.
+    def rg_methods    = methods.findAll { m -> methodRegistry()[m].results != 'mr' }
+    def same_methods  = rg_methods.findAll { m -> !methodRegistry()[m].cross_ancestry }
+    def cross_methods = rg_methods.findAll { m ->  methodRegistry()[m].cross_ancestry }
     ch_results = ch_results.mix(
         ch_cross_pairs.flatMap { m1, m2 -> same_methods.collect  { m -> notEstimatedRow(m, m1, m2, 'cross_ancestry') } }
             .mix( ch_same_pairs.flatMap { m1, m2 -> cross_methods.collect { m -> notEstimatedRow(m, m1, m2, 'same_ancestry') } } )
-            .mix( ch_pairs_split.multi.flatMap { m1, m2 -> methods.collect { m -> notEstimatedRow(m, m1, m2, 'multi_ancestry') } } )
+            .mix( ch_pairs_split.multi.flatMap { m1, m2 -> rg_methods.collect { m -> notEstimatedRow(m, m1, m2, 'multi_ancestry') } } )
             .collectFile( name: 'gencorr.not_estimated.tsv', seed: resultHeader() + '\n',
                           newLine: true, sort: true )
     )
+    def ch_ldsc_overlap = channel.value([])  // LDSC sampling-correlation matrix, reported by MR
 
     //
     // 2a. LDSC (global)
@@ -110,6 +114,7 @@ workflow GENCORR {
 
         METHOD_LDSC ( traitsInPairs(ch_harmonized, ch_same_pairs), ch_same_pairs, ch_ld, ch_merge_alleles, params.ldsc_rg_batch_size )
         ch_results = ch_results.mix( METHOD_LDSC.out.results )
+        ch_ldsc_overlap = METHOD_LDSC.out.overlap
 
         if (params.lava_overlap == 'ldsc') {
             ch_overlap = METHOD_LDSC.out.overlap
@@ -199,6 +204,24 @@ workflow GENCORR {
     }
 
     //
+    // 2e. Mendelian randomization (same-ancestry pairs, both directions by
+    //     default; own table mr/gencorr_mr_results.tsv, docs/mr.md)
+    //
+    if ('mr' in methods) {
+        // one entry per ancestry with a clumping reference: [ ancestry, prefix, [ bed, bim, fam ] ]
+        def ch_clump_ref = channel.fromList( supportedAncestries().findAll { a -> params[ancestryParam('mr_clump_ref', a)] }.collect { a ->
+            [ a ] + resolvePlinkReference(params[ancestryParam('mr_clump_ref', a)] as String, ancestryParam('mr_clump_ref', a))
+        } )
+        def direction = params.mr_direction as String
+        def ch_mr_status = ch_cross_pairs.flatMap { m1, m2 -> mrOrderedPairs(m1, m2, direction).collect { e, o -> mrStatusRow(e, o, 'cross_ancestry') } }
+            .mix( ch_pairs_split.multi.flatMap { m1, m2 -> mrOrderedPairs(m1, m2, direction).collect { e, o -> mrStatusRow(e, o, 'multi_ancestry') } } )
+            .collectFile( name: 'gencorr.mr_not_estimated.tsv', seed: mrResultHeader() + '\n',
+                          newLine: true, sort: true )
+
+        METHOD_MR ( traitsInPairs(ch_harmonized, ch_same_pairs), ch_same_pairs, ch_clump_ref, ch_ldsc_overlap, ch_mr_status, direction )
+    }
+
+    //
     // 3. One table for all methods
     //
     MERGE_ALL (
@@ -282,6 +305,24 @@ def notEstimatedRow(String method, Map m1, Map m2, String status) {
     def extra = "{\"ancestry_1\": \"${traitAncestry(m1)}\", \"ancestry_2\": \"${traitAncestry(m2)}\"}"
     // 15 estimate columns (locus .. h2_2_se) + confidence, all NA
     def cells = [ method, methodRegistry()[method].scope, m1.id, m2.id ] + (['NA'] * 16) + [ status, extra ]
+    return cells.join('\t')
+}
+
+//
+// Header of the Mendelian randomization table (bin/gencorr_common.py MR_RESULT_COLUMNS)
+//
+def mrResultHeader() {
+    return ['method', 'estimator', 'exposure', 'outcome', 'n_snps', 'estimate', 'se',
+            'ci_low', 'ci_high', 'p', 'status', 'extra'].join('\t')
+}
+
+//
+// One MR row for an ordered pair MR does not estimate because of the traits'
+// ancestries ('cross_ancestry' or 'multi_ancestry'); estimator NA = whole pair.
+//
+def mrStatusRow(Map exposure, Map outcome, String status) {
+    def extra = "{\"ancestry_exposure\": \"${traitAncestry(exposure)}\", \"ancestry_outcome\": \"${traitAncestry(outcome)}\"}"
+    def cells = [ 'mr', 'NA', exposure.id, outcome.id ] + (['NA'] * 6) + [ status, extra ]
     return cells.join('\t')
 }
 

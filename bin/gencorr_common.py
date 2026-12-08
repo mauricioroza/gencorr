@@ -10,6 +10,11 @@ Everything that more than one script must agree on lives here:
                         every method must produce. merge_results.py refuses
                         tables that do not follow it.
 
+* MR_RESULT_COLUMNS   - the column contract of the Mendelian randomization table
+                        (mr/gencorr_mr_results.tsv). MR estimates a causal effect
+                        of an exposure on an outcome, not a correlation, so it
+                        has its own table instead of the rg columns.
+
 If you add a method, you only need RESULT_COLUMNS (and optionally an entry in
 export_sumstats.FORMATS). See docs/extending.md.
 """
@@ -204,6 +209,63 @@ def validate_results(df: pd.DataFrame, source: str = "<table>") -> pd.DataFrame:
     return df[RESULT_COLUMNS]
 
 
+# --------------------------------------------------------------------------- #
+# Mendelian randomization results table (docs/mr.md)
+# --------------------------------------------------------------------------- #
+# One row per (exposure, outcome, estimator). Rows that concern the whole pair
+# (e.g. cross_ancestry, no_instruments) have estimator NA. Pair-level
+# diagnostics (Q, I2, F, Steiger, alignment counts) are repeated in every row's
+# extra so a filtered table keeps them.
+MR_RESULT_COLUMNS = [
+    "method",      # always "mr"
+    "estimator",   # one of MR_ESTIMATORS, NA for pair-level status rows
+    "exposure",
+    "outcome",
+    "n_snps",      # instruments used by this estimator
+    "estimate",    # causal effect of the exposure on the outcome (units: docs/mr.md)
+    "se",          # NA for the contamination mixture (it reports a CI only)
+    "ci_low",
+    "ci_high",
+    "p",
+    "status",      # "ok" or a short reason the estimate is missing
+    "extra",       # JSON object with estimator- and pair-level fields
+]
+
+MR_ESTIMATORS = ("ivw", "egger", "weighted_median", "weighted_mode", "conmix", "wald_ratio")
+
+
+def validate_mr_results(df: pd.DataFrame, source: str = "<table>") -> pd.DataFrame:
+    """Check an MR results table against MR_RESULT_COLUMNS; return it ordered."""
+    missing = [c for c in MR_RESULT_COLUMNS if c not in df.columns]
+    if missing:
+        raise ValueError(f"{source}: missing MR result columns {missing}")
+    extra_cols = [c for c in df.columns if c not in MR_RESULT_COLUMNS]
+    if extra_cols:
+        raise ValueError(f"{source}: unexpected columns {extra_cols}; put "
+                         "estimator-specific values in the JSON 'extra' column")
+    if df["exposure"].isna().any() or df["outcome"].isna().any() or df["status"].isna().any():
+        raise ValueError(f"{source}: exposure/outcome/status must never be NA")
+    if (df["method"] != "mr").any():
+        raise ValueError(f"{source}: method must be 'mr'")
+    bad = set(df["estimator"].dropna()) - set(MR_ESTIMATORS)
+    if bad:
+        raise ValueError(f"{source}: unknown estimators {sorted(bad)}")
+    if (df["estimator"].isna() & (df["status"] == "ok")).any():
+        raise ValueError(f"{source}: rows with status 'ok' need an estimator")
+    if ((df["exposure"] == df["outcome"])).any():
+        raise ValueError(f"{source}: exposure and outcome must differ")
+    key = df[["exposure", "outcome", "estimator"]].astype(str).agg("\t".join, axis=1)
+    if key.duplicated().any():
+        raise ValueError(f"{source}: duplicated (exposure, outcome, estimator) rows: "
+                         f"{sorted(set(key[key.duplicated()]))[:5]}")
+    for value in df["extra"].dropna():
+        try:
+            json.loads(value)
+        except (TypeError, json.JSONDecodeError) as err:
+            raise ValueError(f"{source}: 'extra' is not valid JSON: {value!r}") from err
+    return df[MR_RESULT_COLUMNS]
+
+
 def write_tsv(df: pd.DataFrame, path: str | Path) -> None:
     """Write a TSV with 'NA' for missing values and no quoting.
 
@@ -218,6 +280,7 @@ def read_tsv(path: str | Path) -> pd.DataFrame:
     """Read a gencorr TSV (results or tables) written by write_tsv() or R."""
     return pd.read_csv(path, sep="\t", na_values=NA_VALUES, keep_default_na=False,
                        quoting=csv.QUOTE_NONE, dtype={"trait1": str, "trait2": str,
+                                                      "exposure": str, "outcome": str,
                                                       "locus": str, "chr": str})
 
 

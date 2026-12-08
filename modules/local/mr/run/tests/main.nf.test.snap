@@ -1,0 +1,61 @@
+{
+    "stub": {
+        "content": [
+            [
+                [
+                    {
+                        "id": "bmi"
+                    },
+                    "bmi.mr_results.tsv:md5,252d2343df8f0eaff678341838b77cc2"
+                ]
+            ],
+            [
+                [
+                    "MR_RUN",
+                    "mendelianrandomization",
+                    "0.10.0"
+                ]
+            ]
+        ],
+        "timestamp": "2026-12-08T12:21:01.640106429",
+        "meta": {
+            "nf-test": "0.9.5",
+            "nextflow": "26.10.5"
+        }
+    },
+    "bmi -> neuro, depression": {
+        "content": [
+            [
+                "neuro|ivw|ok|17|0.0106|0.0091|0.2465",
+                "neuro|egger|ok|17|0.0264|0.0173|0.1463",
+                "neuro|weighted_median|ok|17|0.0170|0.0061|0.0054",
+                "neuro|weighted_mode|ok|17|0.0187|0.0063|0.0032",
+                "neuro|conmix|ok|17|0.0232|NA|0.0126",
+                "depression|ivw|ok|15|0.0061|0.0146|0.6745",
+                "depression|egger|ok|15|0.0494|0.0244|0.0634",
+                "depression|weighted_median|ok|15|0.0212|0.0120|0.0762",
+                "depression|weighted_mode|ok|15|0.0264|0.0128|0.0401",
+                "depression|conmix|ok|15|-0.0715|NA|0.0170"
+            ],
+            [
+                [
+                    "MR_RUN",
+                    "r-base",
+                    "4.4.2"
+                ]
+            ],
+            [
+                [
+                    "MR_RUN",
+                    "mendelianrandomization",
+                    "0.10.0"
+                ]
+            ]
+        ],
+        "timestamp": "2026-12-08T12:20:51.913229351",
+        "meta": {
+            "nf-test": "0.9.5",
+            "nextflow": "26.10.5"
+        }
+    }
+}

@@ -366,6 +366,31 @@ cross-ancestry correlation lower than perfect?). gencorr's `p` column instead
 tests **rg ≠ 0**, like every other method (z = rg / SE, normal), and keeps
 Popcorn's test as `extra.z_pg_lt_1` / `extra.p_pg_lt_1`.
 
+### Mendelian randomization (`--methods mr`)
+
+Two-sample MR of each same-ancestry pair, in both directions by default
+(`--mr_direction forward` for trait1 → trait2 only). The only reference is a
+PLINK panel to clump instruments, per ancestry like the other references:
+
+```bash
+--methods ldsc,mr --mr_clump_ref /refs/g1000_eur      # + --mr_clump_ref_eas /refs/g1000_eas ...
+```
+
+The 1000 Genomes PLINK files used for LAVA (`g1000_eur`, ...) work. Results go to
+their own table, `mr/gencorr_mr_results.tsv`. Options, defaults, effect-size
+units, the results columns and how to read them: [mr.md](mr.md).
+
+| parameter                        | default                                          |                                                                 |
+| -------------------------------- | ------------------------------------------------ | --------------------------------------------------------------- |
+| `--mr_clump_ref[_<x>]`           |                                                  | PLINK prefix of the clumping reference per ancestry             |
+| `--mr_direction`                 | `both`                                           | `both` or `forward`                                             |
+| `--mr_pval`                      | `5e-8`                                           | instrument threshold in the exposure GWAS                       |
+| `--mr_clump_r2`, `--mr_clump_kb` | `0.001`, `10000`                                 | clumping                                                        |
+| `--mr_estimators`                | `ivw,egger,weighted_median,weighted_mode,conmix` | any subset                                                      |
+| `--mr_palindromic`               | `infer`                                          | `infer` (by EAF, `--mr_eaf_tolerance 0.08`) or `drop`           |
+| `--mr_steiger_filter`            | `false`                                          | drop instruments explaining more outcome than exposure variance |
+| `--mr_exclude_mhc`               | `false`                                          | drop instruments in `--mr_mhc_region` (reference build)         |
+
 ### LAVA loci
 
 Loci: the default `--lava_loci` is LAVA's 2,495 GRCh37 blocks (fetched from the

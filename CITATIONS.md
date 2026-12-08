@@ -60,6 +60,20 @@ Cite the method papers for the methods in `--methods`.
 
   > Brown BC; Asian Genetic Epidemiology Network Type 2 Diabetes Consortium, Ye CJ, Price AL, Zaitlen N. Transethnic genetic-correlation estimates from summary statistics. Am J Hum Genet. 2016;99(1):76-88. doi: 10.1016/j.ajhg.2016.05.001.
 
+### Mendelian randomization (`--methods mr`)
+
+- [MendelianRandomization R package](https://doi.org/10.1093/ije/dyx034) (0.10.0; GPL-2 | GPL-3), which gencorr runs for every estimator
+
+  > Yavorska OO, Burgess S. MendelianRandomization: an R package for performing Mendelian randomization analyses using summarized data. Int J Epidemiol. 2017;46(6):1734-1739. doi: 10.1093/ije/dyx034.
+
+- [PLINK 1.9](https://doi.org/10.1186/s13742-015-0047-8), instrument clumping
+
+  > Chang CC, Chow CC, Tellier LC, Vattikuti S, Purcell SM, Lee JJ. Second-generation PLINK: rising to the challenge of larger and richer datasets. GigaScience. 2015;4:7. doi: 10.1186/s13742-015-0047-8.
+
+- Cite the estimators you report: [IVW](https://doi.org/10.1002/gepi.21758) (Burgess et al. 2013), [MR-Egger](https://doi.org/10.1093/ije/dyv080) (Bowden et al. 2015) and its [I²GX](https://doi.org/10.1093/ije/dyw220) (Bowden et al. 2016), [weighted median](https://doi.org/10.1002/gepi.21965) (Bowden et al. 2016), [weighted mode / MBE](https://doi.org/10.1093/ije/dyx102) (Hartwig et al. 2017), [contamination mixture](https://doi.org/10.1038/s41467-019-14156-4) (Burgess et al. 2020), [MR Steiger](https://doi.org/10.1371/journal.pgen.1007081) (Hemani et al. 2017).
+
+- Design and reporting: [guidelines for performing MR investigations](https://doi.org/10.12688/wellcomeopenres.15555.3) (Burgess et al., 2023 update) and [STROBE-MR](https://doi.org/10.1001/jama.2021.18236) (Skrivankova et al. 2021). Palindromic-variant rule as in [TwoSampleMR / MR-Base](https://doi.org/10.7554/eLife.34408) (Hemani et al. 2018), which was also used to cross-check the results ([docs/validation.md](docs/validation.md#mendelian-randomization)).
+
 ## Reference data
 
 Cite the data behind the references you pass to the pipeline.

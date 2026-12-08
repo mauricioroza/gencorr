@@ -95,7 +95,9 @@ def methodRegistry() {
 
 `ancestry_params` are the references that exist per ancestry (`<name>` for
 EUR, `<name>_eas` for EAS); `cross_ancestry: true` makes a method take the
-cross-ancestry pairs instead (Popcorn).
+cross-ancestry pairs instead (Popcorn). `results: 'mr'` is for a method whose
+estimate is not a correlation: it writes `MR_RESULT_COLUMNS` to its own table
+and makes its own status rows (Mendelian randomization, `METHOD_MR`).
 
 `workflows/gencorr.nf`:
 
@@ -136,10 +138,12 @@ rules to `conf/modules.config`.
 
 ## Candidate methods
 
-| method               | scope                  | tool      | note                                                                                                        |
-| -------------------- | ---------------------- | --------- | ----------------------------------------------------------------------------------------------------------- |
-| ~~SumHer~~           | global                 | LDAK      | **done** (`--methods sumher`)                                                                               |
-| ~~Popcorn~~          | global, cross-ancestry | Popcorn   | **done** (`--methods popcorn`; registry flag `cross_ancestry: true` makes it take the cross-ancestry pairs) |
-| HDL                  | global                 | R package | lower variance than LDSC                                                                                    |
-| HDL-L                | local                  | R package | random-effects local rg, a useful cross-check of LAVA                                                       |
-| SUPERGNOVA, rho-HESS | local                  |           | alternatives with different models                                                                          |
+| method                      | scope                  | tool                   | note                                                                                                                        |
+| --------------------------- | ---------------------- | ---------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| ~~SumHer~~                  | global                 | LDAK                   | **done** (`--methods sumher`)                                                                                               |
+| ~~Popcorn~~                 | global, cross-ancestry | Popcorn                | **done** (`--methods popcorn`; registry flag `cross_ancestry: true` makes it take the cross-ancestry pairs)                 |
+| ~~Mendelian randomization~~ | causal, directional    | MendelianRandomization | **done** (`--methods mr`; registry flag `results: 'mr'` sends it to its own table, [mr.md](mr.md))                          |
+| MR extensions               | causal                 | R packages             | proxies, MR-PRESSO, MR-RAPS, MR-cML, multivariable MR, overlap-corrected MR (MRlap); see [mr.md](mr.md#not-implemented-yet) |
+| HDL                         | global                 | R package              | lower variance than LDSC                                                                                                    |
+| HDL-L                       | local                  | R package              | random-effects local rg, a useful cross-check of LAVA                                                                       |
+| SUPERGNOVA, rho-HESS        | local                  |                        | alternatives with different models                                                                                          |

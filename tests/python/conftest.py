@@ -9,6 +9,9 @@ Test layers (run all with `pytest tests/python`):
                munge_sumstats.py on PATH; skipped otherwise)
   lava         oracle tests against the real LAVA R package (need Rscript with
                LAVA installed; skipped otherwise)
+  mr           oracle tests against MendelianRandomization and PLINK 1.9 (need
+               Rscript with MendelianRandomization and plink on PATH, e.g. in
+               the gencorr-mr image; skipped otherwise)
 
 The LDSC/LAVA tests download the LAVA vignette data (pinned commit) once into
 $GENCORR_TEST_CACHE (default ~/.cache/gencorr-test).
@@ -46,7 +49,18 @@ def have_lava() -> bool:
     return r.returncode == 0
 
 
+def have_mr() -> bool:
+    if shutil.which("Rscript") is None or shutil.which("plink") is None:
+        return False
+    r = subprocess.run(["Rscript", "-e",
+                        "quit(status = !requireNamespace('MendelianRandomization', quietly=TRUE))"],
+                       capture_output=True)
+    return r.returncode == 0
+
+
 requires_ldsc = pytest.mark.skipif(not have_ldsc(), reason="ldsc.py / munge_sumstats.py not on PATH")
+requires_mr = pytest.mark.skipif(not have_mr(), reason="Rscript with MendelianRandomization and plink not on PATH "
+                                 "(run inside the gencorr-mr image, see docs/validation.md)")
 requires_lava = pytest.mark.skipif(not have_lava(), reason="Rscript with the LAVA package not available")
 
 

@@ -1,0 +1,8 @@
+---
+# yaml-language-server: $schema=https://raw.githubusercontent.com/nf-core/modules/master/modules/environment-schema.json
+# R + MendelianRandomization (GPL-2 | GPL-3). Must match containers/gencorr-mr/Dockerfile.
+channels:
+  - conda-forge
+dependencies:
+  - conda-forge::r-base=4.4.2
+  - conda-forge::r-mendelianrandomization=0.10.0

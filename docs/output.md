@@ -24,6 +24,10 @@ results/
 │   ├── gencorr.popcorn.tsv        Popcorn rows (cross-ancestry pairs)
 │   ├── scores/                    score files computed by POPCORN_COMPUTE (when not given)
 │   └── logs/                      Popcorn output per pair: <pair>.popcorn, .popcorn.o.log, .popcorn.e.log
+├── mr/                            Mendelian randomization (own table, see docs/mr.md)
+│   ├── gencorr_mr_results.tsv     one row per (exposure, outcome, estimator)
+│   ├── instruments/               <exposure>.mr_instruments.tsv: per-instrument effects, alignment, leave-one-out
+│   └── clumping/                  PLINK index variants and logs per exposure
 └── pipeline_info/
     ├── gencorr_software_versions.yml   exact tool versions used by every process
     ├── execution_{report,timeline,trace}_*.html/txt, pipeline_dag_*.html, params_*.json
@@ -32,6 +36,10 @@ results/
         ├── config/NN_<name>            every config file Nextflow read, in order; secrets redacted
         └── run.txt                     command line, profile, pipeline commit, Nextflow version, paths
 ```
+
+Mendelian randomization estimates a directional causal effect, not a
+correlation, so it is not in `gencorr_results.tsv`: its table, columns and
+status values are described in [mr.md](mr.md#results-mrgencorr_mr_resultstsv).
 
 Each launch, including each `-resume`, writes its own `run_inputs_<timestamp>/`
 with the same timestamp as its execution report. `params_*.json` alone records

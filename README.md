@@ -23,12 +23,13 @@ and Popcorn on any set of traits and returns one tidy results table.
   |___/   global + local genetic correlation
 ```
 
-|                    | method                                  | tool                                                                                                                            | what you get                                                         |
-| ------------------ | --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------- |
-| **global**         | genome-wide rg                          | [LDSC](https://github.com/bulik/ldsc) (Python 3 port [CBIIT/ldsc](https://github.com/CBIIT/ldsc), [docs/ldsc.md](docs/ldsc.md)) | rg, SE, p per trait pair; observed- and liability-scale h2 per trait |
-| **global**         | genome-wide rg, LDAK heritability model | [SumHer](https://dougspeed.com/genetic-correlations/) (LDAK 6.1)                                                                | rg, SE, p per trait pair; h2 and coheritability                      |
-| **cross-ancestry** | rg between GWAS of two ancestries       | [Popcorn](https://github.com/brielin/popcorn) (commit `20a29e8`)                                                                | rg (genetic impact or effect), SE, p; h2 in each population          |
-| **local**          | rg per genomic locus                    | [LAVA](https://github.com/josefin-werme/LAVA) 0.1.5 (commit `e729a24`)                                                          | local rho, 95% CI, p per pair and locus; local h2 per trait          |
+|                    | method                                  | tool                                                                                                                                       | what you get                                                                                                      |
+| ------------------ | --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------- |
+| **global**         | genome-wide rg                          | [LDSC](https://github.com/bulik/ldsc) (Python 3 port [CBIIT/ldsc](https://github.com/CBIIT/ldsc), [docs/ldsc.md](docs/ldsc.md))            | rg, SE, p per trait pair; observed- and liability-scale h2 per trait                                              |
+| **global**         | genome-wide rg, LDAK heritability model | [SumHer](https://dougspeed.com/genetic-correlations/) (LDAK 6.1)                                                                           | rg, SE, p per trait pair; h2 and coheritability                                                                   |
+| **cross-ancestry** | rg between GWAS of two ancestries       | [Popcorn](https://github.com/brielin/popcorn) (commit `20a29e8`)                                                                           | rg (genetic impact or effect), SE, p; h2 in each population                                                       |
+| **local**          | rg per genomic locus                    | [LAVA](https://github.com/josefin-werme/LAVA) 0.1.5 (commit `e729a24`)                                                                     | local rho, 95% CI, p per pair and locus; local h2 per trait                                                       |
+| **causal**         | two-sample Mendelian randomization      | [MendelianRandomization](https://cran.r-project.org/package=MendelianRandomization) 0.10.0 + PLINK 1.9 clumping ([docs/mr.md](docs/mr.md)) | causal effect per direction: IVW, MR-Egger, weighted median/mode, contamination mixture; Q, Steiger, F; own table |
 
 - **Checked against the original tools.** Oracle tests run LDSC and LAVA
   directly and require the same numbers from the pipeline
@@ -79,6 +80,11 @@ and Popcorn on any set of traits and returns one tidy results table.
 
 5. **Merge** checks every table against one schema, rates every global
    estimate (`confidence`) and writes `gencorr_results.tsv`.
+6. **Mendelian randomization** (optional, `--methods mr`) clumps each exposure's
+   genome-wide significant variants, aligns them in the outcome and estimates
+   the causal effect with several methods that rest on different assumptions,
+   in both directions of each same-ancestry pair. MR is directional, so it has
+   its own table, `mr/gencorr_mr_results.tsv` ([docs/mr.md](docs/mr.md)).
 
 ## Quick start
 
@@ -98,11 +104,13 @@ The LDSC, SumHer and Popcorn images (`ghcr.io/mauricioroza/gencorr-ldsc:3.0.1-12
 `ghcr.io/mauricioroza/gencorr-ldak:6.1`,
 `ghcr.io/mauricioroza/gencorr-popcorn:1.0.0-20a29e8`, all GPL-3.0) are
 published on ghcr.io and pulled automatically; their recipes are in
-[containers/](containers/). If a pull fails (`denied` / `unauthorized`), build
-all four locally under the same names:
+[containers/](containers/). The Mendelian randomization image
+(`ghcr.io/mauricioroza/gencorr-mr:0.10.0-1.90b6.21`, MendelianRandomization +
+PLINK 1.9, GPL) is not on ghcr.io yet: build it locally. If a pull fails
+(`denied` / `unauthorized`), build all of them locally under the same names:
 
 ```bash
-for d in ldsc:3.0.1-128f996 ldak:6.1 popcorn:1.0.0-20a29e8 tools:0.1.0; do
+for d in ldsc:3.0.1-128f996 ldak:6.1 popcorn:1.0.0-20a29e8 mr:0.10.0-1.90b6.21 tools:0.1.0; do
   docker build -t ghcr.io/mauricioroza/gencorr-$d containers/gencorr-${d%%:*}
 done
 ```
@@ -110,7 +118,8 @@ done
 **ARM64 (Apple Silicon, Graviton, Ampere):** LDSC, LAVA and Popcorn build and
 run natively. LDAK (SumHer) is only distributed for x86_64, so either leave
 `sumher` out of `--methods` or build and run that image with
-`--platform linux/amd64` (emulated, slower).
+`--platform linux/amd64` (emulated, slower). The same holds for PLINK 1.9 in
+the MR image, which is built for `linux/amd64`.
 
 **3. Check your setup** on the bundled test data (4 traits, 6 pairs, a few minutes):
 
@@ -162,14 +171,14 @@ t2d,GCST000028,,,,,,,,,Type 2 diabetes (GWAS Catalog)
 
 ### Common options
 
-| option                    | default     |                                                                                                                                              |
-| ------------------------- | ----------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
-| `--methods`               | `ldsc,lava` | any of `ldsc`, `lava`, `sumher`, `popcorn`. With `lava` but not `ldsc`, also set `--lava_overlap none` (the default overlap comes from LDSC) |
-| `--pair_mode`             | `all`       | `all` pairs; `target --targets mdd,scz` = each target vs all others (one vs group); `pairs --pairs pairs.csv` = listed pairs only            |
-| `--min_maf`, `--min_info` | off         | variant QC for all methods; `0.01` / `0.9` recommended                                                                                       |
-| `--lava_snp_list`         | all SNPs    | e.g. `w_hm3.snplist` (HapMap3 SNPs only)                                                                                                     |
-| `--lava_univ_thresh`      | `0.05`      | local h2 p-value both traits must pass before a pair is tested; for genome-wide screens use 0.05/number of loci (e.g. 2e-5)                  |
-| `--lava_exclude_mhc`      | `false`     | skip loci overlapping `--lava_mhc_region` (extended MHC, default `6:25000000-34000000`, GRCh37); always flagged as `extra.in_mhc`            |
+| option                    | default     |                                                                                                                                                    |
+| ------------------------- | ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `--methods`               | `ldsc,lava` | any of `ldsc`, `lava`, `sumher`, `popcorn`, `mr`. With `lava` but not `ldsc`, also set `--lava_overlap none` (the default overlap comes from LDSC) |
+| `--pair_mode`             | `all`       | `all` pairs; `target --targets mdd,scz` = each target vs all others (one vs group); `pairs --pairs pairs.csv` = listed pairs only                  |
+| `--min_maf`, `--min_info` | off         | variant QC for all methods; `0.01` / `0.9` recommended                                                                                             |
+| `--lava_snp_list`         | all SNPs    | e.g. `w_hm3.snplist` (HapMap3 SNPs only)                                                                                                           |
+| `--lava_univ_thresh`      | `0.05`      | local h2 p-value both traits must pass before a pair is tested; for genome-wide screens use 0.05/number of loci (e.g. 2e-5)                        |
+| `--lava_exclude_mhc`      | `false`     | skip loci overlapping `--lava_mhc_region` (extended MHC, default `6:25000000-34000000`, GRCh37); always flagged as `extra.in_mhc`                  |
 
 All parameters: [docs/usage.md](docs/usage.md) or
 `nextflow run mauricioroza/gencorr --help --show_hidden`.
@@ -183,6 +192,7 @@ results/
 ├── ldsc/                   per-trait h2 and coverage, sample-overlap matrix, LDSC logs
 ├── lava/                   LAVA rows (with adjusted p), local h2 per locus and trait
 ├── sumher/, popcorn/       SumHer and Popcorn rows and logs (when run)
+├── mr/                     Mendelian randomization table, instruments, clumping (when run)
 └── pipeline_info/          exact software versions, parameters, run reports
 ```
 

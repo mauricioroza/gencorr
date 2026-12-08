@@ -92,6 +92,26 @@ def test_numeric_qc_options_on_the_command_line(tmp_path):
     assert "--min-info 0.9" in qc["stub_args"] and "--min-maf 0.01" in qc["stub_args"]
 
 
+MR_IMAGE = "ghcr.io/mauricioroza/gencorr-mr:0.10.0-1.90b6.21"   # as in modules/local/mr/*/main.nf
+G1000_TEST = ("https://raw.githubusercontent.com/josefin-werme/LAVA/"
+              "e729a245f7b6923967a96804fbf5246eadf2d6c6/vignettes/data/g1000_test")
+
+
+@pytest.mark.skipif(not have_image(MR_IMAGE), reason=f"{MR_IMAGE} not available locally")
+@pytest.mark.parametrize("steiger,mhc", [("false", "true"), ("true", "false")])
+def test_mr_options_on_the_command_line(tmp_path, steiger, mhc):
+    # booleans arrive as text with the default parser; numbers too (validateMrParams casts them)
+    out = run_stub(tmp_path, f"mr_{steiger}", "--methods", "mr", "--mr_clump_ref", G1000_TEST,
+                   "--mr_steiger_filter", steiger, "--mr_exclude_mhc", mhc,
+                   "--mr_pval", "1e-6", "--mr_eaf_tolerance", "0.1")
+    args = {f.read_text().strip() for f in (out / "mr" / "instruments").glob("*.mr_instruments.tsv")}
+    assert len(args) == 1
+    a = args.pop()
+    assert f"--steiger-filter {steiger.upper()}" in a and f"--exclude-mhc {mhc.upper()}" in a
+    assert "--eaf-tolerance 0.1" in a
+    assert "--clump-p1 1e-6" in (out / "mr" / "clumping" / "bmi.clump.log").read_text()
+
+
 @requires_ldak
 @pytest.mark.parametrize("value,expected", [("false", "NO"), ("true", "YES")])
 def test_sumher_genomic_control_on_the_command_line(tmp_path, value, expected):

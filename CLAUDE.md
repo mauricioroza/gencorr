@@ -65,6 +65,19 @@ mention it only as a comparison reference.
   `--lava_snp_list` (e.g. HapMap3 w_hm3.snplist, matches BigaGWAS); loci with no shared SNPs skipped as
   `no_snps_in_locus`. Statuses: ok, univ_filtered, trait_dropped_in_locus, estimate_out_of_bounds,
   bivar_error, locus_not_processed, no_snps_in_locus.
+- MR (`--methods mr`, branch `mr`, 2026-12-08; docs/mr.md): own table `mr/gencorr_mr_results.tsv`
+  (`MR_RESULT_COLUMNS`, one row per exposure/outcome/estimator; registry `results: 'mr'` keeps it out of
+  the rg table and makes its own cross/multi-ancestry status rows). Pairs expanded per `--mr_direction`
+  (`both` default) by `mrOrderedPairs`; `makePairs` unchanged. Flow: EXPORT_MR_CLUMP (`--max-p`) ->
+  MR_CLUMP (PLINK 1.9 per ancestry ref `--mr_clump_ref[_x]`) -> EXPORT_MR (format `mr`, union of
+  instruments; SE=|BETA/Z| when missing, per-SD effects from Z/EAF/N without BETA, `# scale=` header
+  line) -> MR_RUN per exposure (`bin/run_mr.R`, MendelianRandomization 0.10.0: IVW default model,
+  Egger t-dist, weighted median, MBE, conmix with 10,000-step grid; seeds per exposure/outcome/estimator
+  like run_lava.R; palindromes TwoSampleMR action 2) -> MR_SUMMARISE (LDSC sampling corr, FDR per
+  estimator). Image `ghcr.io/mauricioroza/gencorr-mr:0.10.0-1.90b6.21` (GPL, public OK, amd64 only;
+  built locally, NOT pushed). `--mr_pval` is a string param (CLI `5e-8` stays text, schema rejects it
+  as number). Oracle tests run inside the MR image (no R locally). TwoSampleMR 0.7.14 cross-check:
+  instruments/alignment/IVW/Egger identical; weighted median differs by design (weights).
 - QC: `--min_info` / `--min_maf` (0 = off; drop when value ≤ threshold, keep missing, warn if column absent).
 - Pair modes: all, target, pairs (self-pairs rejected, reversed duplicates removed).
 
