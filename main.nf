@@ -21,26 +21,6 @@ include { PIPELINE_COMPLETION     } from './subworkflows/local/utils_nfcore_genc
 
 /*
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-    NAMED WORKFLOWS FOR PIPELINE
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-*/
-
-workflow MAURICIOROZA_GENCORR {
-
-    take:
-    samplesheet // channel: [ meta, sumstats ]
-    pairs       // channel: [ meta1, meta2 ]
-
-    main:
-    GENCORR (
-        samplesheet,
-        pairs,
-        params.outdir
-    )
-}
-
-/*
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
     RUN MAIN WORKFLOW
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 */
@@ -64,11 +44,14 @@ workflow {
     )
 
     //
-    // WORKFLOW: Run main workflow
+    // WORKFLOW: Run main workflow. Called directly, without the nf-core
+    // template's named wrapper workflow, so process names stay short in the
+    // console (GENCORR:METHOD_LDSC:LDSC_RG, not MAURICIOROZA_GENCORR:GENCORR:...).
     //
-    MAURICIOROZA_GENCORR (
+    GENCORR (
         PIPELINE_INITIALISATION.out.samplesheet,
-        PIPELINE_INITIALISATION.out.pairs
+        PIPELINE_INITIALISATION.out.pairs,
+        params.outdir
     )
 
     //
