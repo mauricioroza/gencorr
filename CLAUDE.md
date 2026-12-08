@@ -159,7 +159,7 @@ mention it only as a comparison reference.
   Pushing needs `gh auth refresh -s write:packages` + `gh auth token | docker login ghcr.io -u mauricioroza
 --password-stdin`, run by the user in the Ubuntu terminal (not sudo, not PowerShell).
 - Branch `ldsc-py3` (2026-11-16): LDSC 1.0.1 removed; the CBIIT Python 3 port (Python 3.13, numpy 2.4.3,
-  pandas 2.3.3, `containers/gencorr-ldsc`, GPL-3.0) is the only LDSC. Image pushed to ghcr.io 2026-12-08 (digest sha256:1ca680cb…, private).
+  pandas 2.3.3, `containers/gencorr-ldsc`, GPL-3.0) is the only LDSC. Image pushed to ghcr.io 2026-12-08 (digest sha256:1ca680cb…, public).
   Commit f307c1d still had both (`--ldsc_impl original|py3`, conditional includeConfig: strict config
   forbids `if` blocks). Upstream tests run at image build (`run_upstream_tests.sh`: 164 passed,
   3 deselected). Identical to 1.0.1 on BigaGWAS data (job 972 exact) except p printing: new pandas rounds the
