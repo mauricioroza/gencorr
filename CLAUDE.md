@@ -75,7 +75,7 @@ mention it only as a comparison reference.
   Egger t-dist, weighted median, MBE, conmix with 10,000-step grid; seeds per exposure/outcome/estimator
   like run_lava.R; palindromes TwoSampleMR action 2) -> MR_SUMMARISE (LDSC sampling corr, FDR per
   estimator). Image `ghcr.io/mauricioroza/gencorr-mr:0.10.0-1.90b6.21` (GPL, public OK, amd64 only;
-  pushed to ghcr.io 2026-12-08, digest sha256:7c8d2f89…; created private, user may make it public).
+  pushed to ghcr.io 2026-12-08, digest sha256:7c8d2f89…; public since 2026-12-08).
   `--mr_pval` is a string param (CLI `5e-8` stays text, schema rejects it
   as number). Oracle tests run inside the MR image (no R locally). TwoSampleMR 0.7.14 cross-check:
   instruments/alignment/IVW/Egger identical; weighted median differs by design (weights).
@@ -154,7 +154,7 @@ mention it only as a comparison reference.
 - Remaining nf-core gaps (warnings only): no meta.yml/tests for subworkflows method_ldsc/method_lava;
   nf-core utils subworkflows have updates; template TODOs; manifest.diagram; ro-crate.
 - Images on ghcr.io (2026-11-09): gencorr-ldak:6.1 (47 MB compressed) and gencorr-popcorn:1.0.0-20a29e8
-  (225 MB); both were created private (GitHub default) and may be made public by the user (GPL-3.0).
+  (225 MB); both public since 2026-12-08 (GPL-3.0; gencorr-mr too).
   gencorr-tools:0.1.0 is NOT on ghcr.io (only local) and must stay private when pushed (LAVA).
   Pushing needs `gh auth refresh -s write:packages` + `gh auth token | docker login ghcr.io -u mauricioroza
 --password-stdin`, run by the user in the Ubuntu terminal (not sudo, not PowerShell).
@@ -175,7 +175,7 @@ mention it only as a comparison reference.
   (merge_results.py --adjust-p, only in METHOD_LAVA's merge); overlap matrix PD check
   (parse_ldsc warns, run_lava.R stops); Popcorn Dockerfile compiles on arm64; README ARM note.
   test_cli_options.py: save_* checks run with ldsc,lava only; the SumHer check skips without
-  the LDAK image. Open: images ldak/popcorn are private on ghcr.io and ldsc:3.0.1-128f996 is
+  the LDAK image. Open: ldsc:3.0.1-128f996 is
   not pushed (user).
 - After the first real run's external review (2026-11-26, on dev): all-missing
   INFO/EAF column now warns; `confidence` coverage rules (snp_fraction <0.5 not_interpretable,
