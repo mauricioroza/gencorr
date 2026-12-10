@@ -21,7 +21,8 @@ input:
   - - meta:
         type: map
         description: Exposure meta map from the samplesheet, e.g. [ id:'bmi', ancestry:'EUR' ];
-          n_cases/n_controls mark a binary trait
+          n_cases/n_controls, samp_prev or effect_scale log_odds mark a binary trait;
+          effect_scale (log_odds | linear) sets the unit label
     - exposure:
         type: file
         description: Exposure effect sizes, export_sumstats.py format mr

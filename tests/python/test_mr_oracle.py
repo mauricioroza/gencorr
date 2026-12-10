@@ -58,13 +58,17 @@ def mr_run(vignette, tmp_path_factory):
         run(["python3", BIN / "export_sumstats.py", "--input", d / f"{t}.harmonized.tsv.gz",
              "--format", "mr", "--out", d / f"{t}.mr.tsv", "--snp-list", d / "union"])
 
-    def runner(outcomes, out):
-        rows = ["id\tfile\tbinary"] + [f"{o}\t{d / (o + '.mr.tsv')}\t{'TRUE' if o in CASES else 'FALSE'}"
-                                       for o in outcomes]
+    def runner(outcomes, out, effect_scales=None, exposure_effect_scale=None):
+        # effect_scales: {outcome: auto|log_odds|linear} adds the manifest's optional column
+        header = "id\tfile\tbinary" + ("\teffect_scale" if effect_scales is not None else "")
+        rows = [header] + [f"{o}\t{d / (o + '.mr.tsv')}\t{'TRUE' if o in CASES else 'FALSE'}"
+                           + (f"\t{effect_scales.get(o, 'auto')}" if effect_scales is not None else "")
+                           for o in outcomes]
         (d / f"{out}.outcomes.tsv").write_text("\n".join(rows) + "\n")
+        extra = ["--exposure-effect-scale", exposure_effect_scale] if exposure_effect_scale else []
         run(["Rscript", BIN / "run_mr.R", "--exposure", EXPOSURE, "--exposure-file", d / f"{EXPOSURE}.mr.tsv",
              "--exposure-binary", "FALSE", "--clumped", d / "clump.clumped", "--clump-log", d / "clump.log",
-             "--outcomes", d / f"{out}.outcomes.tsv", "--out", d / out, "--seed", SEED])
+             "--outcomes", d / f"{out}.outcomes.tsv", "--out", d / out, "--seed", SEED] + extra)
         res = pd.read_csv(d / f"{out}.mr_results.tsv", sep="\t", dtype={"estimator": str})
         inst = pd.read_csv(d / f"{out}.mr_instruments.tsv", sep="\t")
         return res, inst
@@ -161,6 +165,31 @@ def test_results_do_not_depend_on_other_outcomes(mr_run):
         a = other[other["outcome"] == "depression"].reset_index(drop=True)
         b = together[together["outcome"] == "depression"].reset_index(drop=True)
         pd.testing.assert_frame_equal(a, b)
+
+
+def scale_labels(res, outcome):
+    ex = json.loads(res.query("outcome == @outcome and estimator == 'ivw'")["extra"].iloc[0])
+    return ex["exposure_scale"], ex["outcome_scale"]
+
+
+def test_effect_scale_labels(mr_run):
+    # without effect_scale (old 3-column manifest): log_odds for binary traits, beta otherwise
+    assert scale_labels(mr_run["res"], "depression") == ("beta", "log_odds")
+    assert scale_labels(mr_run["res"], "neuro") == ("beta", "beta")
+    # samplesheet effect_scale overrides: a binary trait from a linear model (e.g. Neale UKB)
+    # is labelled beta; an exposure declared log_odds is labelled log_odds although not binary
+    res, _ = mr_run["runner"](OUTCOMES, "scales", effect_scales={"depression": "linear"},
+                              exposure_effect_scale="log_odds")
+    assert scale_labels(res, "depression") == ("log_odds", "beta")
+    assert scale_labels(res, "neuro") == ("log_odds", "beta")
+    # only the labels change
+    cols = ["outcome", "estimator", "n_snps", "estimate", "se", "ci_low", "ci_high", "p", "status"]
+    pd.testing.assert_frame_equal(res[cols], mr_run["res"][cols])
+
+
+def test_effect_scale_rejects_unknown_value(mr_run):
+    with pytest.raises(Exception):
+        mr_run["runner"](OUTCOMES, "bad", effect_scales={"depression": "logit"})
 
 
 def test_instruments_are_independent_index_variants(mr_run):

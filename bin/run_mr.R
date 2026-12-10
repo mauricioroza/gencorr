@@ -5,6 +5,7 @@
 #
 # Usage:
 #   run_mr.R --exposure bmi --exposure-file bmi.mr.tsv --exposure-binary FALSE
+#            [--exposure-effect-scale auto|log_odds|linear]
 #            --clumped bmi.clumped [--clump-log bmi.clump.log]
 #            --outcomes outcomes.tsv --out bmi
 #            [--ancestry EUR] [--estimators ivw,egger,weighted_median,weighted_mode,conmix]
@@ -17,7 +18,13 @@
 #     Z P N SE_FROM_Z SCALE [EAF]).
 #   --clumped: plink --clump output (.clumped); empty when the exposure has no
 #     variant below the instrument threshold (or none in the LD reference).
-#   --outcomes: TSV with columns id, file, binary.
+#   --outcomes: TSV with columns id, file, binary [, effect_scale].
+#   binary: the trait is binary (Steiger r2 on the observed scale is approximate).
+#   effect_scale: the model behind the file's BETA, for the unit label
+#     extra.exposure_scale / outcome_scale: log_odds (logistic; label log_odds),
+#     linear (linear model, also binary traits analysed as 0/1 such as Neale
+#     UKB; label beta), auto (default: log_odds when binary, else beta). Effects
+#     derived from Z (export scale 'standardized') are labelled sd either way.
 #
 # Writes
 #   <out>.mr_results.tsv      MR results (gencorr_common.MR_RESULT_COLUMNS)
@@ -71,6 +78,7 @@ as_flag <- function(x) toupper(x) %in% c("TRUE", "T", "1", "YES")
 exposure        <- get_opt("exposure", required = TRUE)
 exposure_file   <- get_opt("exposure-file", required = TRUE)
 exposure_binary <- as_flag(get_opt("exposure-binary", "FALSE"))
+exposure_effect_scale <- get_opt("exposure-effect-scale", "auto")
 clumped_file    <- get_opt("clumped", required = TRUE)
 clump_log       <- get_opt("clump-log", "")
 outcomes_file   <- get_opt("outcomes", required = TRUE)
@@ -90,6 +98,9 @@ bad <- setdiff(estimators, known_estimators)
 if (length(bad)) stop("unknown --estimators: ", paste(bad, collapse = ", "),
                       " (known: ", paste(known_estimators, collapse = ", "), ")")
 if (!palindromic %in% c("infer", "drop")) stop("--palindromic must be infer or drop")
+EFFECT_SCALES <- c("auto", "log_odds", "linear")
+if (!exposure_effect_scale %in% EFFECT_SCALES)
+    stop("--exposure-effect-scale must be auto, log_odds or linear, got ", exposure_effect_scale)
 mhc <- regmatches(mhc_region, regexec("^(?:chr)?([0-9XYxy]+):([0-9]+)-([0-9]+)$", mhc_region, perl = TRUE))[[1]]
 if (length(mhc) != 4) stop("--mhc-region must look like 6:25000000-34000000, got ", mhc_region)
 mhc <- list(chr = toupper(mhc[2]), start = as.numeric(mhc[3]), stop = as.numeric(mhc[4]))
@@ -140,10 +151,13 @@ read_clumped <- function(path) {
     data.frame(SNP = d$SNP, CHR = d$CHR, BP = as.numeric(d$BP), stringsAsFactors = FALSE)
 }
 
-scale_label <- function(scale, binary) {
+# unit label of a trait's effects: export scale (beta | standardized | none) plus the
+# samplesheet's effect_scale (auto | log_odds | linear); see the header
+scale_label <- function(scale, binary, effect_scale = "auto") {
     if (is.na(scale) || scale == "none") return(NA_character_)
     if (scale == "standardized") return("sd")
-    if (binary) "log_odds" else "beta"
+    if (is.na(effect_scale) || effect_scale == "auto") return(if (binary) "log_odds" else "beta")
+    if (effect_scale == "log_odds") "log_odds" else "beta"
 }
 
 COMP <- c(A = "T", T = "A", C = "G", G = "C")
@@ -244,6 +258,10 @@ estimate_one <- function(est, inp, n, ids, bx, bxse, by, byse) {
 exp_in  <- read_mr_export(exposure_file)
 clumped <- read_clumped(clumped_file)
 outcomes <- read.delim(outcomes_file, colClasses = "character")
+if (!"effect_scale" %in% names(outcomes)) outcomes$effect_scale <- rep("auto", nrow(outcomes))
+outcomes$effect_scale[is.na(outcomes$effect_scale) | outcomes$effect_scale == ""] <- "auto"
+bad <- setdiff(outcomes$effect_scale, EFFECT_SCALES)
+if (length(bad)) stop("--outcomes: effect_scale must be auto, log_odds or linear, got ", paste(bad, collapse = ", "))
 n_top_missing_ref <- if (nzchar(clump_log) && file.exists(clump_log))
     sum(grepl("is missing from the main dataset, and is a top variant", readLines(clump_log))) else NA
 
@@ -269,8 +287,8 @@ for (k in seq_len(nrow(outcomes))) {
     o_binary  <- as_flag(outcomes$binary[k])
     out_in    <- read_mr_export(outcomes$file[k])
     pair <- list(ancestry = ancestry,
-                 exposure_scale = scale_label(exp_in$scale, exposure_binary),
-                 outcome_scale = scale_label(out_in$scale, o_binary),
+                 exposure_scale = scale_label(exp_in$scale, exposure_binary, exposure_effect_scale),
+                 outcome_scale = scale_label(out_in$scale, o_binary, outcomes$effect_scale[k]),
                  palindromic_mode = palindromic, eaf_tolerance = eaf_tol,
                  steiger_filter = steiger_filter, mhc_excluded = exclude_mhc, n_mhc_instruments = n_mhc,
                  clump_top_missing_in_ref = n_top_missing_ref, n_clumped = nrow(clumped))

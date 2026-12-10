@@ -51,6 +51,8 @@ Initial version.
 
 ### Fixed
 
+- MR unit labels (`extra.exposure_scale`/`outcome_scale`) were guessed from case counts alone: binary traits from linear models (Neale UKB round 2) were labelled `log_odds`, and binary files given with an effective N only were labelled `beta`. New samplesheet column `effect_scale` (`log_odds` | `linear`) states the model; when empty, `samp_prev` now also marks a trait as binary. Estimates are unchanged.
+
 - `HARMONIZE_SUMSTATS` overwrote its input when the input file was already named `<id>.harmonized.tsv.gz` (e.g. gencorr's own output fed back in): the input was staged under that name, which is also the output's, so the output was written through the input's symlink into the original file. A task stopped mid-write left the original truncated. The input is now staged in its own folder (`input/`); module test feeds a harmonized file back in.
 
 - LAVA sample-overlap matrix: a trait without a usable LDSC h2 intercept now gets 0 (no correction) for all its pairs, as the warning says; before, its cross-trait intercepts were still used, scaled with a diagonal of 1.

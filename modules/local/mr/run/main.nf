@@ -33,18 +33,21 @@ process MR_RUN {
 
     script:
     def args     = task.ext.args ?: ''
-    // binary trait = case/control counts in the samplesheet
+    // binary trait = case/control counts, a sample prevalence or effect_scale log_odds in the
+    // samplesheet (marks the Steiger r2 as approximate). effect_scale (log_odds | linear) is the
+    // model behind the file's BETA and sets the unit label; 'auto' = log_odds when binary.
     def files    = outcome_files instanceof List ? outcome_files : [ outcome_files ]
-    def manifest = [ 'id\tfile\tbinary' ] + [ outcome_metas, files ].transpose().collect { om, f ->
-        "${om.id}\t${f}\t${(om.n_cases && om.n_controls) ? 'TRUE' : 'FALSE'}"
+    def manifest = [ 'id\tfile\tbinary\teffect_scale' ] + [ outcome_metas, files ].transpose().collect { om, f ->
+        "${om.id}\t${f}\t${((om.n_cases && om.n_controls) || om.samp_prev || om.effect_scale == 'log_odds') ? 'TRUE' : 'FALSE'}\t${om.effect_scale ?: 'auto'}"
     }
-    def exp_binary = (meta.n_cases && meta.n_controls) ? 'TRUE' : 'FALSE'
+    def exp_binary = ((meta.n_cases && meta.n_controls) || meta.samp_prev || meta.effect_scale == 'log_odds') ? 'TRUE' : 'FALSE'
     """
     printf '%s\\n' ${manifest.collect { line -> "'${line}'" }.join(' ')} > ${meta.id}.outcomes.tsv
     run_mr.R \\
         --exposure ${meta.id} \\
         --exposure-file ${exposure} \\
         --exposure-binary ${exp_binary} \\
+        --exposure-effect-scale ${meta.effect_scale ?: 'auto'} \\
         --clumped ${clumped} \\
         ${clump_log ? "--clump-log ${clump_log}" : ''} \\
         --outcomes ${meta.id}.outcomes.tsv \\

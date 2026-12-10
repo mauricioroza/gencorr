@@ -64,15 +64,28 @@ Minimum instruments: IVW 2, the other estimators 3. With exactly one instrument 
 MR needs per-allele effects (BETA, SE) of both traits on one scale. The `mr`
 export decides this per trait (`bin/export_sumstats.py`, `derive_mr_effects`):
 
-| the harmonized file has            | gencorr uses                                                                                                                                    | `extra.*_scale`                       |
-| ---------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------- |
-| BETA (≥ 99% of variants), SE       | as given                                                                                                                                        | `beta` (`log_odds` for binary traits) |
-| BETA without SE (e.g. OR + P only) | SE = \|BETA / Z\| (Z from P); `SE_FROM_Z` in the export                                                                                         | as above                              |
-| no BETA, EAF (≥ 99%)               | per-SD effect: BETA = Z / √(2f(1−f)(N+Z²)), SE = 1 / √(2f(1−f)(N+Z²)) (Zhu et al. 2016, [doi:10.1038/ng.3538](https://doi.org/10.1038/ng.3538)) | `sd`                                  |
-| neither                            | no MR: status `no_effect_sizes`                                                                                                                 |                                       |
+| the harmonized file has            | gencorr uses                                                                                                                                    | `extra.*_scale`                 |
+| ---------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------- |
+| BETA (≥ 99% of variants), SE       | as given                                                                                                                                        | `log_odds` or `beta`, see below |
+| BETA without SE (e.g. OR + P only) | SE = \|BETA / Z\| (Z from P); `SE_FROM_Z` in the export                                                                                         | as above                        |
+| no BETA, EAF (≥ 99%)               | per-SD effect: BETA = Z / √(2f(1−f)(N+Z²)), SE = 1 / √(2f(1−f)(N+Z²)) (Zhu et al. 2016, [doi:10.1038/ng.3538](https://doi.org/10.1038/ng.3538)) | `sd`                            |
+| neither                            | no MR: status `no_effect_sizes`                                                                                                                 |                                 |
 
 When SE is derived from a P value reported with few digits (e.g. `0.67`), it is as
 imprecise as that P value.
+
+`log_odds` or `beta` depends on the model that produced the file's BETA, which the
+file itself does not say. The samplesheet column `effect_scale` gives it:
+
+| `effect_scale`  | label                                                                                          | use for                                                                                                                                        |
+| --------------- | ---------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| `log_odds`      | `log_odds`                                                                                     | logistic regression, odds ratios (incl. binary files given with an effective N and no case counts)                                             |
+| `linear`        | `beta`                                                                                         | linear models: continuous traits, and binary traits analysed as 0/1 (Neale UKB round 2, BOLT-LMM); for a 0/1 trait `beta` is a risk difference |
+| empty (default) | `log_odds` when the trait is binary (`n_cases`/`n_controls` or `samp_prev` given), else `beta` |                                                                                                                                                |
+
+Only the label in `extra.exposure_scale`/`outcome_scale` changes, not the estimate.
+A trait counts as binary (`extra.steiger_binary_approx`) when it has case counts,
+`samp_prev` or `effect_scale` `log_odds`.
 
 **Units of the estimate**: outcome units per unit of the exposure, i.e.
 

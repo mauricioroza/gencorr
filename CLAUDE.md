@@ -76,6 +76,8 @@ mention it only as a comparison reference.
   like run_lava.R; palindromes TwoSampleMR action 2) -> MR_SUMMARISE (LDSC sampling corr, FDR per
   estimator). Image `ghcr.io/mauricioroza/gencorr-mr:0.10.0-1.90b6.21` (GPL, public OK, amd64 only;
   pushed to ghcr.io 2026-12-08, digest sha256:7c8d2f89…; public since 2026-12-08).
+  Unit labels (extra.exposure/outcome_scale) come from samplesheet `effect_scale` (log_odds | linear;
+  empty = log_odds when n_cases/samp_prev given); Neale UKB binary traits need `linear` (2026-12-10).
   `--mr_pval` is a string param (CLI `5e-8` stays text, schema rejects it
   as number). Oracle tests run inside the MR image (no R locally). TwoSampleMR 0.7.14 cross-check:
   instruments/alignment/IVW/Egger identical; weighted median differs by design (weights).
