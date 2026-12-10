@@ -38,6 +38,48 @@ nextflow_process {
         }
     }
 
+    // A harmonized file fed back in has the output's own name (bmi.harmonized.tsv.gz).
+    // Before the input got its own staging folder, the output path was the input's
+    // symlink, so writing the output overwrote the input in place (2026-12-10: a run
+    // stopped mid-write left the earlier run's files truncated).
+    test("bmi - harmonized file fed back in is not overwritten") {
+
+        setup {
+            run("HARMONIZE_SUMSTATS", alias: "HARMONIZE_FIRST") {
+                script "../main.nf"
+                process {
+                    """
+                    input[0] = Channel.of([ [ id:'bmi' ], file("\${params.lava_test_data}/bmi.sumstats.txt", checkIfExists: true), [], [] ])
+                    """
+                }
+            }
+        }
+
+        when {
+            params { outdir = "$outputDir" }
+            process {
+                """
+                input[0] = HARMONIZE_FIRST.out.sumstats.map { meta, f -> [ meta, f, [], [] ] }
+                """
+            }
+        }
+
+        then {
+            def out = java.nio.file.Paths.get(process.out.sumstats[0][1].toString())
+            def staged = out.parent.resolve('input/bmi.harmonized.tsv.gz')
+            def qc = path(process.out.qc[0][1]).json
+            assertAll(
+                { assert process.success },
+                // the output is a new file, not the input's symlink
+                { assert !java.nio.file.Files.isSymbolicLink(out) },
+                { assert java.nio.file.Files.isSymbolicLink(staged) },
+                // harmonizing a harmonized file changes nothing
+                { assert qc.rows_in == qc.rows_out },
+                { assert path(out.toString()).linesGzip == path(staged.toString()).linesGzip }
+            )
+        }
+    }
+
     test("bmi - --min-info 0.9 --min-maf 0.05") {
 
         config "./nextflow.config"

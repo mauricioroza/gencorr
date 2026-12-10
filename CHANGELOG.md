@@ -51,6 +51,8 @@ Initial version.
 
 ### Fixed
 
+- `HARMONIZE_SUMSTATS` overwrote its input when the input file was already named `<id>.harmonized.tsv.gz` (e.g. gencorr's own output fed back in): the input was staged under that name, which is also the output's, so the output was written through the input's symlink into the original file. A task stopped mid-write left the original truncated. The input is now staged in its own folder (`input/`); module test feeds a harmonized file back in.
+
 - LAVA sample-overlap matrix: a trait without a usable LDSC h2 intercept now gets 0 (no correction) for all its pairs, as the warning says; before, its cross-trait intercepts were still used, scaled with a diagonal of 1.
 
 - LDSC munge took hours on genome-wide files (a 9.3M-row file had not finished after 2 h; now 24 s). munge filters 5M-row chunks with `isin`, and the LDSC 1.0.1 container's pandas 0.20.3 switches `isin` above 1M rows to `np.in1d`, which compares every rsID with every `--merge-alleles` SNP. `LDSC_MUNGE` now passes `--chunksize 500000`; the output is byte-identical. (Kept with the Python 3 port, whose pandas does not have this problem; it also bounds memory.)

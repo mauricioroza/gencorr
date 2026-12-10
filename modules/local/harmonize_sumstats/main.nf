@@ -21,7 +21,10 @@ process HARMONIZE_SUMSTATS {
     container "ghcr.io/mauricioroza/gencorr-tools:0.1.0"
 
     input:
-    tuple val(meta), path(sumstats), path(rsid_map, stageAs: 'rsid_map/*'), path(source_info, stageAs: 'source/*')   // [] for none
+    // sumstats is staged in its own folder: an input already named <id>.harmonized.tsv.gz
+    // (e.g. gencorr's own output fed back in) would otherwise be the output path too, and
+    // writing the output would overwrite the input through its symlink
+    tuple val(meta), path(sumstats, stageAs: 'input/*'), path(rsid_map, stageAs: 'rsid_map/*'), path(source_info, stageAs: 'source/*')   // [] for none
 
     output:
     tuple val(meta), path("${prefix}.harmonized.tsv.gz"), emit: sumstats
