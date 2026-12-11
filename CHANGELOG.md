@@ -3,9 +3,11 @@
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## v0.1.0dev - unreleased
+## v0.1.0 - [2026-12-11]
 
-Initial version.
+First release. Versions stay below 1.0 while parameters, samplesheet columns and
+output tables may still change; such changes will be listed here. The Changed and
+Fixed sections below describe changes made during development, before this release.
 
 ### Added
 
@@ -28,6 +30,7 @@ Initial version.
 - Results column `confidence` (`trusted` / `low` / `not_interpretable`) for global `ok` rows, computed in one place (`gencorr_common.assign_confidence`) from h2 z (> 4 trusted, ≤ 2 not interpretable), |rg| ≤ 1, rg SE < 0.3 and LDSC mean χ² > 1.02. LDSC `extra` gains `mean_chi2_1/2`, `intercept_1/2` and `overlap_suspected` (|gcov_int| > 0.025).
 - rsID mapping for summary statistics without rsIDs (e.g. GRCh38 `chr:pos:ref:alt` IDs, or no SNP column): samplesheet column `build` (`GRCh37`/`GRCh38`) and `--rsid_map_grch37` / `--rsid_map_grch38` (PLINK `.bim` or CHR/BP/SNP/A1/A2 table); matched by chromosome, position and alleles, no liftover needed. Without a map, the QC report warns when most IDs are not rsIDs.
 - LDSC runs from the CBIIT/ldsc Python 3 port (branch `ldsc313`, commit `128f996`, Python 3.13, numpy 2.4 / pandas 2.3) instead of LDSC 1.0.1 (Python 2.7, BioContainers). Image `containers/gencorr-ldsc` (GPL-3.0); the port's own unit tests run with pytest when the image is built (`run_upstream_tests.sh`). Container only (no conda package). Before the switch both were compared on the BigaGWAS comparison data: identical estimates, BigaGWAS job 972 reproduced exactly (`docs/ldsc.md`; `tests/bigagwas/compare_ldsc_impl.py` compares two runs output by output).
+- Two-sample Mendelian randomization, `--methods mr` (`docs/mr.md`), with its own results table `mr/gencorr_mr_results.tsv` (one row per exposure, outcome and estimator). Instruments: exposure p < `--mr_pval` (default `5e-8`), clumped with PLINK 1.9 against a reference per ancestry (`--mr_clump_ref`, `--mr_clump_ref_<x>`; `--mr_clump_r2` 0.001, `--mr_clump_kb` 10000); palindromic variants inferred from EAF (`--mr_palindromic`, TwoSampleMR action 2). Both directions of each pair by default (`--mr_direction`). Estimators from MendelianRandomization 0.10.0 (`--mr_estimators`): IVW (random effects; fixed with fewer than 4 instruments), MR-Egger (t distribution), weighted median, weighted mode, contamination mixture; seeded per (exposure, outcome, estimator). Optional Steiger filtering and MHC exclusion. The summary step adds the LDSC sampling correlation and FDR per estimator. Image `containers/gencorr-mr` (GPL). Instruments, allele alignment, IVW and MR-Egger agree with TwoSampleMR 0.7.14.
 - `bin/compare_results.py` for comparison with other tools or runs.
 - Changes after the first genome-wide run (MDD vs 19 traits) and its external review:
   - `--min_info` / `--min_maf` warn (`warning_min_info` / `warning_min_maf`) when the INFO or MAF/EAF column is present but every value is missing; before, such a filter was silently not applied (GWAS Catalog files with an all-NA EAF column).
@@ -52,18 +55,11 @@ Initial version.
 ### Fixed
 
 - MR unit labels (`extra.exposure_scale`/`outcome_scale`) were guessed from case counts alone: binary traits from linear models (Neale UKB round 2) were labelled `log_odds`, and binary files given with an effective N only were labelled `beta`. New samplesheet column `effect_scale` (`log_odds` | `linear`) states the model; when empty, `samp_prev` now also marks a trait as binary. Estimates are unchanged.
-
 - `HARMONIZE_SUMSTATS` overwrote its input when the input file was already named `<id>.harmonized.tsv.gz` (e.g. gencorr's own output fed back in): the input was staged under that name, which is also the output's, so the output was written through the input's symlink into the original file. A task stopped mid-write left the original truncated. The input is now staged in its own folder (`input/`); module test feeds a harmonized file back in.
-
 - LAVA sample-overlap matrix: a trait without a usable LDSC h2 intercept now gets 0 (no correction) for all its pairs, as the warning says; before, its cross-trait intercepts were still used, scaled with a diagonal of 1.
-
 - LDSC munge took hours on genome-wide files (a 9.3M-row file had not finished after 2 h; now 24 s). munge filters 5M-row chunks with `isin`, and the LDSC 1.0.1 container's pandas 0.20.3 switches `isin` above 1M rows to `np.in1d`, which compares every rsID with every `--merge-alleles` SNP. `LDSC_MUNGE` now passes `--chunksize 500000`; the output is byte-identical. (Kept with the Python 3 port, whose pandas does not have this problem; it also bounds memory.)
 - Harmonization ran out of memory on large files (a 9.5M-row, 24-column GWAS Catalog file needed > 6.5 GB and was killed). `harmonize_sumstats.py` now reads only the mapped columns, parses numbers while reading, shares repeated CHR/allele strings and copies the table once instead of once per filter: 4.4 GB peak, byte-identical output (new test `test_load_input_matches_plain_read`).
-
 - True/false options given as `--option false` on the command line were treated as true with Nextflow's default (v2) syntax parser, which passes the text `"false"`: `--sumher_genomic_control`, `--drop_ambiguous`, `--save_harmonized`, `--save_intermediates`, `--popcorn_gen_effect`, `--popcorn_use_mle`, `--ldsc_ld_split_by_chr`. Leaving the option out always worked. Regression test `tests/python/test_cli_options.py` (nf-test runs with the v1 parser and cannot see this).
-
 - SumHer: when no SNP of a trait is in the tagging file, `extra.n_snps_1/2` is 0 for that trait and empty for a trait LDAK never checked (was the number of SNPs in the tagging file). Docs: current LDAK pre-computed tagging files use rsIDs, so `--sumher_snp_positions` is only for older `CHR:BP`-named files.
-
 - `tests/data/` (test LD scores, samplesheet, loci) was never committed because `.gitignore` ignored every `data/` folder; `-profile test` and the nf-tests failed on a fresh clone. The rule now ignores only a top-level `/data/`.
-
 - `gencorr.ldsc_h2.tsv`: `samp_prev` / `pop_prev` of binary traits were NA when a trait's `.h2_liab.log` happened to be read before its `.h2.log` (file order is not guaranteed).

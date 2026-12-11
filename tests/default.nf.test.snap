@@ -47,7 +47,7 @@
                     "scipy": "1.15.1"
                 },
                 "Workflow": {
-                    "mauricioroza/gencorr": "v0.1.0dev"
+                    "mauricioroza/gencorr": "v0.1.0"
                 }
             },
             [

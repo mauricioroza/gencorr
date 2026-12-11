@@ -51,7 +51,7 @@ and Popcorn on any set of traits and returns one tidy results table.
 
 ## How it works
 
-![gencorr metro map: GWAS summary statistics (files, URLs or GWAS Catalog accessions, with an optional rsID map) are harmonized, then same-ancestry pairs run through LDSC and SumHer (global rg) and LAVA (local rg, corrected with LDSC's sample-overlap matrix), cross-ancestry pairs through Popcorn (cross-ancestry rg), and everything is merged into gencorr_results.tsv with a confidence tier per global estimate](docs/images/gencorr_metro_map.svg)
+![gencorr metro map: GWAS summary statistics (files, URLs or GWAS Catalog accessions, with an optional rsID map) are harmonized, then same-ancestry pairs run through LDSC and SumHer (global rg) and LAVA (local rg, corrected with LDSC's sample-overlap matrix), cross-ancestry pairs through Popcorn (cross-ancestry rg), and everything is merged into gencorr_results.tsv with a confidence tier per global estimate; Mendelian randomization (clumped instruments, five estimators) runs on same-ancestry pairs in both directions, reports LDSC's sample-overlap estimate per pair, and writes its own gencorr_mr_results.tsv](docs/images/gencorr_metro_map.svg)
 
 1. **Harmonize** each GWAS once (downloading it first when given as a GWAS
    Catalog accession): column names are detected automatically
@@ -241,7 +241,7 @@ JSON `extra` column with `jsonlite::fromJSON`.
   only LAVA.
 - **Cloud VM:** [docs/cloud_oci.md](docs/cloud_oci.md) sets up one Oracle Cloud
   VM (scripts in `cloud/oci/`).
-- **Status:** v0.1.0dev, not yet released. Validated on the LAVA vignette and
+- **Status:** v0.1.0, the first release (see [CHANGELOG.md](CHANGELOG.md)). Validated on the LAVA vignette and
   other example data. A first full genome-wide run (20 traits, 19 pairs; LDSC,
   SumHer and LAVA on all 2,495 loci) completed in about 6 hours on a 10-vCPU
   cloud VM (59 CPU-hours, almost all LAVA).

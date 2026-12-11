@@ -82,7 +82,7 @@ run inside it ([ldsc.md](ldsc.md#tests-inside-the-image)). **The
 need it added to `containers/gencorr-tools/Dockerfile` at the next image
 version, or a machine with LAVA installed.
 
-## Status of the test suite (v0.1.0dev)
+## Status of the test suite (before v0.1.0)
 
 **2026-11-26, in Docker**, Nextflow 26.10.5, nf-test 0.9.5, WSL2 Ubuntu, after
 the coverage, MHC and `samp_prev` changes:

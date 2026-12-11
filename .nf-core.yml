@@ -22,6 +22,9 @@ lint:
     - manifest.name
     - manifest.homePage
   multiqc_config: false
+  # --release lint (PRs to master) wants nf-core/configs' pipeline/gencorr.config
+  # included; gencorr is not an nf-core pipeline, so there is no such file
+  included_configs: false
   files_exist:
     - assets/multiqc_config.yml
     - assets/email_template.html
@@ -46,10 +49,9 @@ lint:
 template:
   org: mauricioroza
   name: gencorr
-  description: Global (LDSC) and local (LAVA) genetic correlation from GWAS summary
-    statistics, with a pluggable method interface
+  description: Global (LDSC) and local (LAVA) genetic correlation from GWAS summary statistics, with a pluggable method interface
   author: MR, Genis
-  version: 0.1.0dev
+  version: 0.1.0
   force: true
   skip_features:
     - igenomes
