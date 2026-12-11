@@ -200,7 +200,7 @@ nextflow_pipeline {
                 { assert rows[0].method == 'popcorn' && rows[0].status == 'ok' },
                 // EUR trait first, as in the score file
                 { assert [rows[0].trait1, rows[0].trait2] == ['eur_t', 'eas_t'] },
-                // same estimate as Popcorn run directly on the raw test files (pgi 0.5195)
+                // same estimate as Popcorn run directly on the raw test files (pgi 0.5195128)
                 { assert String.format('%.4f', rows[0].rg as double) == '0.5195' },
                 { assert rows[0].extra.contains('"correlation": "genetic_impact"') },
                 { assert rows[0].extra.contains('"p_pg_lt_1"') }
@@ -211,10 +211,10 @@ nextflow_pipeline {
     test("Popcorn: score file computed from PLINK references; AMR pairs not run") {
         // No score file given: POPCORN_COMPUTE builds it from Popcorn's test
         // reference panels, which is how tests/data/popcorn was made, so the
-        // estimate must match the one with the shipped file (pgi 0.5195).
-        // popcorn compute is not bit-reproducible across machines (CPU/BLAS:
-        // 0.5195 on the laptop and the OCI VM, 0.5204 on the GitHub ubuntu-26.04
-        // runner), so rg is checked to +-0.005, as in the POPCORN_COMPUTE module test.
+        // score file must be identical to the shipped one and the estimate must
+        // match (pgi 0.5195128). POPCORN_COMPUTE pins BLAS (one thread, Prescott
+        // kernel) for that; before, rg moved with the CPU (0.5195 on the laptop
+        // and the OCI VM, 0.5204 on one GitHub ubuntu-26.04 runner).
         // amr_t (AMR, admixed) pairs get status admixed_ancestry.
 
         when {
@@ -233,13 +233,15 @@ nextflow_pipeline {
             def header = lines[0].split('\t', -1) as List
             def rows   = lines.drop(1).collect { line -> [header, line.split('\t', -1) as List].transpose().collectEntries() }
             def ok     = rows.findAll { r -> r.status == 'ok' }
+            def scores = new File("$outputDir/popcorn/scores/EUR_EAS.impact.cscore")
+            def shipped = new java.util.zip.GZIPInputStream(new FileInputStream("${projectDir}/tests/data/popcorn/EUR_EAS.test.cscore.gz")).text
             assert workflow.success
             assertAll(
                 { assert ok.size() == 1 && [ok[0].trait1, ok[0].trait2] == ['eur_t', 'eas_t'] },
-                { assert Math.abs((ok[0].rg as double) - 0.5195) < 0.005 },
+                { assert String.format('%.6f', ok[0].rg as double) == '0.519513' },
                 // amr_t x eur_t and amr_t x eas_t
                 { assert rows.findAll { r -> r.status == 'admixed_ancestry' }.size() == 2 },
-                { assert new File("$outputDir/popcorn/scores/EUR_EAS.impact.cscore").exists() }
+                { assert scores.exists() && scores.text == shipped }
             )
         }
     }

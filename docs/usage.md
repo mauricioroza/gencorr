@@ -337,12 +337,21 @@ compute`) from one PLINK reference per ancestry: `--popcorn_ref` (EUR),
    across runs with `--popcorn_cache <folder>`. Population 1 is the ancestry
    that comes first in EUR, EAS, AFR, SAS.
 
-   Popcorn's score files are **not bit-reproducible across machines**: the
-   cross-population LD score of a few percent of SNPs moves by small steps
-   with the CPU and the number of BLAS threads (on Popcorn's test panels: up to
-   0.05 for 8% of SNPs; rg unchanged at 4 decimals). Compute each score file
-   once, keep it (`--popcorn_cache`, or pass it with `--popcorn_cfiles`), and
-   use the same file for all analyses you compare.
+   `popcorn compute` on its own is **not reproducible across machines**: numpy's
+   BLAS (OpenBLAS) chooses its kernels by CPU and uses all cores, and Popcorn's
+   bias correction turns the resulting rounding differences into steps in the
+   cross-population LD score (on Popcorn's test panels up to 0.05 for 8% of
+   SNPs between common CPUs, rg moving in the 6th decimal; on some GitHub
+   runners much more, up to rg 0.5204 instead of 0.5195; details in
+   [validation.md](validation.md#popcorn-score-files-blas-and-reproducibility)). `POPCORN_COMPUTE` and
+   `POPCORN_FIT` therefore run BLAS with one thread and, on x86_64, the
+   Prescott kernel (`OPENBLAS_NUM_THREADS=1 OPENBLAS_CORETYPE=Prescott`), which
+   gives the same file on every x86_64 machine, and is faster too. To
+   reproduce a gencorr score file outside the pipeline, set the same two
+   variables (`docker run -e ...`). ARM (arm64) machines use other kernels, so
+   their files can differ from x86_64 ones in the same small steps.
+   Computing a score file once and keeping it (`--popcorn_cache`, or passing it
+   with `--popcorn_cfiles`) still saves the time.
 
 A pair with none of these stops the run at start-up, naming what is missing.
 The score file's ancestry order is its population order (`--bfile1`,

@@ -1,13 +1,14 @@
 // Module test: POPCORN_COMPUTE
 // Oracle: tests/data/popcorn/EUR_EAS.test.cscore.gz was computed by running
 // `popcorn compute -v 1 --bfile1 EUR_ref --bfile2 EAS_ref` directly on Popcorn's
-// test reference panels (pinned commit), on one machine. Popcorn's output is not
-// bit-reproducible across machines: the cross-population score (column 10) moves
-// by small steps for a few percent of SNPs depending on CPU and BLAS threads
-// (seen 2026-11-25: Intel laptop = oracle; AMD EPYC VM: 3552 of 43898 SNPs, max
-// 0.052, same SNPs, frequencies and within-population scores). So the module
-// must give the same SNPs, frequencies and within-population scores, and
-// cross-population scores within that tolerance.
+// test reference panels (pinned commit) with OPENBLAS_NUM_THREADS=1 and
+// OPENBLAS_CORETYPE=Prescott (tests/data/make_test_data.sh), the settings the
+// module uses. With them the output is byte-identical on every x86_64 machine,
+// so the module output must equal the oracle line by line. Without them the
+// cross-population score (column 10) moved with the CPU's BLAS kernel and the
+// thread count (max 0.052 on Haswell/Zen kernels; up to 7.8, and 0.11 in the
+// within-population scores, on one GitHub runner; docs/validation.md).
+// arm64 uses other OpenBLAS kernels and is not covered by this oracle.
 nextflow_process {
 
     name "Test Process POPCORN_COMPUTE"
@@ -19,7 +20,7 @@ nextflow_process {
     tag "popcorn"
     tag "popcorn/compute"
 
-    test("EUR_ref x EAS_ref - matches popcorn compute run directly (within platform tolerance)") {
+    test("EUR_ref x EAS_ref - identical to popcorn compute run directly") {
 
         when {
             params { outdir = "$outputDir" }
@@ -39,18 +40,16 @@ nextflow_process {
                 .text.readLines().collect { line -> line.split('\t') as List }
             def scores = path(process.out.cfile[0][1]).readLines().collect { line -> line.split('\t') as List }
             def pairs  = [scores, oracle].transpose()
-            def diff   = { r, i -> Math.abs((r[0][i] as double) - (r[1][i] as double)) }
-            def l12    = pairs.collect { r -> diff(r, 9) }
+            // reported on failure: how far each score column is off
+            def maxdiff = { i -> pairs.collect { r -> Math.abs((r[0][i] as double) - (r[1][i] as double)) }.max() }
             assertAll(
                 { assert process.success },
                 { assert scores.size() == oracle.size() },
-                // chr, bp, rsID, alleles and both allele frequencies identical
+                // chr, bp, rsID, alleles and both allele frequencies
                 { assert pairs.every { r -> r[0][0..6] == r[1][0..6] } },
-                // within-population LD scores: rounding only
-                { assert pairs.every { r -> diff(r, 7) < 1e-9 && diff(r, 8) < 1e-9 } },
-                // cross-population LD score: platform-dependent steps (see header)
-                { assert l12.max() < 0.1 },
-                { assert l12.sum() / l12.size() < 0.002 },
+                // within-population (8, 9) and cross-population (10) LD scores
+                { assert [7, 8, 9].collect { i -> maxdiff(i) } == [0d, 0d, 0d] },
+                { assert scores == oracle },
                 { assert snapshot(process.out.versions_popcorn).match() }
             )
         }
