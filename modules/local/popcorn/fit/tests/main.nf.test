@@ -2,7 +2,7 @@
 // Setup: HARMONIZE_SUMSTATS -> EXPORT_SUMSTATS(popcorn) on Popcorn's own EUR and
 // EAS test summary statistics (pinned commit); score file tests/data/popcorn,
 // computed from Popcorn's test reference panels. Popcorn run directly on the raw
-// files gives pgi 0.5195109 (SE 0.153961); the pipeline route must match.
+// files gives pgi 0.5195128 (SE 0.153961); the pipeline route must match.
 nextflow_process {
 
     name "Test Process POPCORN_FIT"
@@ -61,7 +61,7 @@ nextflow_process {
             def pgi   = table.find { line -> line.startsWith('pgi\t') }.split('\t')
             assertAll(
                 { assert process.success },
-                { assert String.format('%.6f', pgi[1] as double) == '0.519511' },
+                { assert String.format('%.6f', pgi[1] as double) == '0.519513' },
                 { assert String.format('%.6f', pgi[2] as double) == '0.153961' },
                 { assert snapshot(process.out.versions_popcorn).match() }
             )

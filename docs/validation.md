@@ -82,6 +82,58 @@ run inside it ([ldsc.md](ldsc.md#tests-inside-the-image)). **The
 need it added to `containers/gencorr-tools/Dockerfile` at the next image
 version, or a machine with LAVA installed.
 
+## Popcorn score files: BLAS and reproducibility
+
+`popcorn compute` sums products of standardized genotypes with numpy, whose
+bundled OpenBLAS (0.3.20 in `gencorr-popcorn:1.0.0-20a29e8`) picks a kernel
+by CPU and splits work over all visible cores. Different kernels or thread
+counts round differently (about 1e-13 in the LD scores). Popcorn's bias
+correction for the cross-population score, `c - sign(c)·(1-|c|)/√((N1-2)(N2-2))`,
+amplifies that: when a product `c` is zero or near zero, its sign can change
+with rounding. On the test panels (N = 500 per population) this shows up as
+steps of 1/498 or 2/498 per flip. Measured on Popcorn's test panels
+(43,898 SNPs) against one reference run (Intel Core Ultra 7 255HX, which
+OpenBLAS 0.3.20 does not recognise and runs with the Prescott kernel,
+20 threads):
+
+| OpenBLAS kernel, threads                | within-pop. scores, max diff | cross-pop. score: SNPs differing, max diff | time    |
+| --------------------------------------- | ---------------------------- | ------------------------------------------ | ------- |
+| Prescott, 20 (reference)                | 0                            | 0                                          | 74 s    |
+| Prescott, 1                             | 1.6e-13                      | 444, 0.016                                 | 10 s    |
+| Prescott, 2 / 4                         | 1.4e-13                      | 455 / 468, 0.016                           | 8 s     |
+| Haswell or Zen, 1 or 20 (= OCI EPYC VM) | 5e-13                        | 3,595, 0.052                               | 10–77 s |
+| Sandybridge / Nehalem / Core2, 20       | 9e-14                        | 3, 0.004                                   | 90 s    |
+| unknown (GitHub runner on AWS, 4 CPUs)  | 0.11                         | 7.8 max (mean 0.0056)                      |         |
+
+rg on the test data moves in the 6th decimal between such files (0.5195109,
+0.5195128, 0.5195093). The last row is the one CI job, out of 14, that failed
+the module test's tolerances (2026-12-11, the only one hosted on AWS; the
+Azure-hosted ones passed). It differed already in the within-population
+scores, which have no `sign()` step, so its BLAS kernel computed different
+numbers, not only a different rounding; a GitHub runner also gave rg 0.5204
+instead of 0.5195 in the pipeline test earlier. `popcorn fit` alone moves only
+by about 1e-15 between kernels.
+
+gencorr therefore runs `POPCORN_COMPUTE` and `POPCORN_FIT` with
+`OPENBLAS_NUM_THREADS=1` and, on x86_64, `OPENBLAS_CORETYPE=Prescott`:
+
+- the same bytes on every run (checked: repeated runs, and numpy's own
+  AVX/AVX2 code switched off with `NPY_DISABLE_CPU_FEATURES`, give the same md5);
+- the same bytes on every x86_64 CPU: Prescott is plain SSE3 code that every
+  x86_64 CPU runs. In OpenBLAS 0.3.20 the only cache-dependent setting of that
+  kernel is the row block size (`dgemm_p`, from the L2 size), which does not
+  change the order in which each product is summed (`dgemm_q` is a constant);
+- faster: one thread took 10 s instead of 74 s here, because the work is
+  many small vector products, where threads cost more than they save; the
+  module requests one CPU anyway (`process_single`).
+
+`tests/data/popcorn/EUR_EAS.test.cscore.gz` is made with the same settings
+(`tests/data/make_test_data.sh`). The POPCORN_COMPUTE module test requires
+identical output, and the pipeline test requires the computed file to equal it.
+Popcorn run directly on its raw test files with this score file gives pgi
+0.5195128 (SE 0.153961). On arm64, OpenBLAS uses other kernels, so score files
+there can differ from x86_64 ones in the same small steps.
+
 ## Status of the test suite
 
 **v0.1.0, 2026-12-11:**

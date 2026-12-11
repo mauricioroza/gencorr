@@ -12,6 +12,10 @@
  * A failing Popcorn run does not stop the pipeline: an empty <pair>.popcorn is
  * left and POPCORN_SUMMARISE reports the pair as 'popcorn_error' with the error.
  *
+ * BLAS is pinned to one thread and the Prescott kernel on x86_64, as in
+ * POPCORN_COMPUTE, so the output is the same on every machine (the fit itself
+ * moves only by ~1e-15 between kernels).
+ *
  * meta    : [ id: '<trait1>__<trait2>', trait1, trait2, ancestry_1, ancestry_2,
  *             k1, p1, k2, p2 (liability; optional) ]
  * cfile   : Popcorn score file (plain or .gz) for the pair's two populations
@@ -42,6 +46,8 @@ process POPCORN_FIT {
     def liab  = [ meta.k1 ? "--K1 ${meta.k1} --P1 ${meta.p1}" : '',
                   meta.k2 ? "--K2 ${meta.k2} --P2 ${meta.p2}" : '' ].join(' ')
     """
+    export OPENBLAS_NUM_THREADS=1
+    if [ "\$(uname -m)" = x86_64 ]; then export OPENBLAS_CORETYPE=Prescott; fi
     ${gz ? "gunzip -c ${cfile} > ${cname}" : ''}
     if ! popcorn fit -v 1 \\
             --cfile ${cname} \\

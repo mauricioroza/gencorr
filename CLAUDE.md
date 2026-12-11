@@ -133,10 +133,13 @@ mention it only as a comparison reference.
   cross-ancestry pairs become `cross_ancestry` rows (gencorr.nf notEstimatedRow) and go to Popcorn; MULTI
   (multi-ancestry meta-analysis) is harmonized only, its pairs are `multi_ancestry` for every method.
 - Popcorn score file per ancestry pair (popcornScoreSources): --popcorn_cfiles CSV, --popcorn_cfile, or
-  POPCORN_COMPUTE from --popcorn_ref[_<x>]. AMR pairs -> `admixed_ancestry`. popcorn compute is NOT
-  bit-reproducible across machines: the cross-population score (col 10) moves in small steps for ~8% of
-  SNPs depending on CPU/BLAS threads (laptop = tests/data/popcorn oracle; OCI EPYC VM differs, max 0.052;
-  rg same at 4 decimals). Module test uses tolerances; docs recommend computing once + --popcorn_cache.
+  POPCORN_COMPUTE from --popcorn_ref[_<x>]. AMR pairs -> `admixed_ancestry`. Raw popcorn compute
+  depends on numpy's OpenBLAS kernel (chosen by CPU) and thread count; Popcorn's sign(c) bias correction
+  turns rounding into steps in col 10 (Haswell/Zen kernels max 0.052; one AWS-hosted CI runner 7.8 and
+  even within-pop scores off). Since 2026-12-11 POPCORN_COMPUTE/FIT export OPENBLAS_NUM_THREADS=1 and
+  (x86_64) OPENBLAS_CORETYPE=Prescott: byte-identical on x86_64 and ~7x faster; tests/data/popcorn was
+  recomputed so (pgi 0.5195128) and tests require identical files. The laptop CPU is reported as
+  Prescott by OpenBLAS 0.3.20 anyway (unknown model). Details: docs/validation.md.
 - Results column `confidence` (trusted/low/not_interpretable) for global ok rows, computed in
   gencorr_common.validate_results (h2 z 4/2, |rg|<=1, SE<0.3, LDSC mean chi2 1.02). Design came from the
   research report `reports/MDD cross ancestry genetic correlation.md` (local only, not committed).

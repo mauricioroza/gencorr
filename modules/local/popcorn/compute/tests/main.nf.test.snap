@@ -26,7 +26,7 @@
             "nextflow": "26.10.5"
         }
     },
-    "EUR_ref x EAS_ref - matches popcorn compute run directly (within platform tolerance)": {
+    "EUR_ref x EAS_ref - identical to popcorn compute run directly": {
         "content": [
             [
                 [
