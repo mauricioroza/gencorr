@@ -1,0 +1,71 @@
+// Module test: MR_SUMMARISE
+// Inputs are written inline: one per-exposure table (2 estimators), one table of
+// pair-level status rows, and a 2-trait sampling-correlation matrix in the
+// format parse_ldsc.py writes.
+nextflow_process {
+
+    name "Test Process MR_SUMMARISE"
+    script "../main.nf"
+    process "MR_SUMMARISE"
+
+    tag "modules"
+    tag "modules_local"
+    tag "mr"
+    tag "mr/summarise"
+
+    test("two tables + LDSC sampling correlation") {
+
+        when {
+            params { outdir = "$outputDir" }
+            process {
+                """
+                def header = 'method\\testimator\\texposure\\toutcome\\tn_snps\\testimate\\tse\\tci_low\\tci_high\\tp\\tstatus\\textra'
+                def t1 = Channel.of(header,
+                    'mr\\tivw\\ta\\tb\\t10\\t0.1\\t0.05\\t0.002\\t0.198\\t0.0455\\tok\\t{"q":12}',
+                    'mr\\tegger\\ta\\tb\\t10\\t0.2\\t0.1\\t-0.026\\t0.426\\t0.08\\tok\\t{"intercept":0.001}')
+                    .collectFile(name: 'a.mr_results.tsv', newLine: true, sort: false)
+                def t2 = Channel.of(header,
+                    'mr\\tNA\\tb\\tc\\tNA\\tNA\\tNA\\tNA\\tNA\\tNA\\tcross_ancestry\\t{"ancestry_exposure":"EUR","ancestry_outcome":"EAS"}')
+                    .collectFile(name: 'status.tsv', newLine: true, sort: false)
+                input[0] = t1.mix(t2).collect()
+                input[1] = Channel.of('a b', 'a 1.00000 0.04900', 'b 0.04900 1.00000')
+                    .collectFile(name: 'sample_overlap.txt', newLine: true, sort: false)
+                """
+            }
+        }
+
+        then {
+            def lines = path(process.out.results[0]).readLines()
+            assertAll(
+                { assert process.success },
+                { assert lines.size() == 4 },
+                { assert lines[1].startsWith('mr\tivw\ta\tb') && lines[2].startsWith('mr\tegger\ta\tb') },
+                { assert lines[1].contains('"ldsc_sampling_corr":0.049') && lines[1].contains('"n_tests":1') },
+                { assert lines[3].contains('cross_ancestry') && !lines[3].contains('n_tests') },
+                { assert snapshot(process.out.results, process.out.versions_pandas).match() }
+            )
+        }
+    }
+
+    test("stub") {
+
+        options "-stub"
+
+        when {
+            params { outdir = "$outputDir" }
+            process {
+                """
+                input[0] = Channel.of('x').collectFile(name: 'a.mr_results.tsv').collect()
+                input[1] = []
+                """
+            }
+        }
+
+        then {
+            assertAll(
+                { assert process.success },
+                { assert snapshot(process.out.results).match() }
+            )
+        }
+    }
+}

@@ -1,0 +1,183 @@
+// Module test: HARMONIZE_SUMSTATS
+// Inputs: LAVA vignette summary statistics (pinned commit, params.lava_test_data).
+//   bmi        continuous; BETA/SE/P, MAF, INFO_UKB, N in NMISS
+//   depression binary; LogOR/OR, lower-case alleles, N column, no CHR/BP
+// The harmonized files are written with fixed formatting and gzip mtime 0,
+// so their md5 is stable across machines.
+nextflow_process {
+
+    name "Test Process HARMONIZE_SUMSTATS"
+    script "../main.nf"
+    process "HARMONIZE_SUMSTATS"
+
+    tag "modules"
+    tag "modules_local"
+    tag "harmonize_sumstats"
+
+    test("bmi - continuous trait") {
+
+        when {
+            params { outdir = "$outputDir" }
+            process {
+                """
+                input[0] = Channel.of([ [ id:'bmi' ], file("\${params.lava_test_data}/bmi.sumstats.txt", checkIfExists: true), [], [] ])
+                """
+            }
+        }
+
+        then {
+            def qc = path(process.out.qc[0][1]).json
+            assertAll(
+                { assert process.success },
+                // header follows the harmonized contract (bin/gencorr_common.py)
+                { assert path(process.out.sumstats[0][1]).linesGzip[0] == 'SNP\tCHR\tBP\tA1\tA2\tZ\tBETA\tSE\tP\tN\tEAF\tINFO' },
+                { assert process.out.versions_python.size() == 1 },
+                { assert process.out.versions_pandas.size() == 1 },
+                { assert snapshot(process.out.sumstats, qc).match() }
+            )
+        }
+    }
+
+    // A harmonized file fed back in has the output's own name (bmi.harmonized.tsv.gz).
+    // Before the input got its own staging folder, the output path was the input's
+    // symlink, so writing the output overwrote the input in place (2026-12-10: a run
+    // stopped mid-write left the earlier run's files truncated).
+    test("bmi - harmonized file fed back in is not overwritten") {
+
+        setup {
+            run("HARMONIZE_SUMSTATS", alias: "HARMONIZE_FIRST") {
+                script "../main.nf"
+                process {
+                    """
+                    input[0] = Channel.of([ [ id:'bmi' ], file("\${params.lava_test_data}/bmi.sumstats.txt", checkIfExists: true), [], [] ])
+                    """
+                }
+            }
+        }
+
+        when {
+            params { outdir = "$outputDir" }
+            process {
+                """
+                input[0] = HARMONIZE_FIRST.out.sumstats.map { meta, f -> [ meta, f, [], [] ] }
+                """
+            }
+        }
+
+        then {
+            def out = java.nio.file.Paths.get(process.out.sumstats[0][1].toString())
+            def staged = out.parent.resolve('input/bmi.harmonized.tsv.gz')
+            def qc = path(process.out.qc[0][1]).json
+            assertAll(
+                { assert process.success },
+                // the output is a new file, not the input's symlink
+                { assert !java.nio.file.Files.isSymbolicLink(out) },
+                { assert java.nio.file.Files.isSymbolicLink(staged) },
+                // harmonizing a harmonized file changes nothing
+                { assert qc.rows_in == qc.rows_out },
+                { assert path(out.toString()).linesGzip == path(staged.toString()).linesGzip }
+            )
+        }
+    }
+
+    test("bmi - --min-info 0.9 --min-maf 0.05") {
+
+        config "./nextflow.config"
+
+        when {
+            params { outdir = "$outputDir" }
+            process {
+                """
+                input[0] = Channel.of([ [ id:'bmi' ], file("\${params.lava_test_data}/bmi.sumstats.txt", checkIfExists: true), [], [] ])
+                """
+            }
+        }
+
+        then {
+            def qc = path(process.out.qc[0][1]).json
+            assertAll(
+                { assert process.success },
+                // MAF filter is applied and reported; it removes variants
+                { assert qc.toString().contains('0.05') },
+                { assert path(process.out.sumstats[0][1]).linesGzip.size() < 152395 },
+                { assert snapshot(process.out.sumstats, qc).match() }
+            )
+        }
+    }
+
+    test("depression - binary trait, cases/controls in meta") {
+
+        when {
+            params { outdir = "$outputDir" }
+            process {
+                """
+                input[0] = Channel.of([
+                    [ id:'depression', n_cases:170756, n_controls:329443 ],
+                    file("\${params.lava_test_data}/depression.sumstats.txt", checkIfExists: true), [], []
+                ])
+                """
+            }
+        }
+
+        then {
+            def rows = path(process.out.sumstats[0][1]).linesGzip
+            assertAll(
+                { assert process.success },
+                // alleles upper-cased by the harmonizer
+                { assert rows.drop(1).take(100).every { line -> line.split('\t')[3] ==~ /[ACGT]/ } },
+                { assert snapshot(process.out.sumstats, path(process.out.qc[0][1]).json).match() }
+            )
+        }
+    }
+
+    test("GRCh38 file without rsIDs - rsID map (.bim)") {
+
+        when {
+            params { outdir = "$outputDir" }
+            process {
+                """
+                input[0] = Channel.of([
+                    [ id:'grch38', build:'GRCh38' ],
+                    file("${baseDir}/tests/data/rsid_map/gwas_grch38.tsv", checkIfExists: true),
+                    file("${baseDir}/tests/data/rsid_map/map_grch38.bim", checkIfExists: true), []
+                ])
+                """
+            }
+        }
+
+        then {
+            def qc   = path(process.out.qc[0][1]).json
+            def snps = path(process.out.sumstats[0][1]).linesGzip.drop(1).collect { line -> line.split('\t')[0] }
+            assertAll(
+                { assert process.success },
+                // direct match, swapped alleles, opposite strand; existing rsID kept; unmatched dropped
+                { assert snps == [ 'rs101', 'rs102', 'rs103', 'rs99' ] },
+                { assert qc.rsid_mapping.build == 'GRCh38' },
+                { assert qc.rsid_mapping.mapped == 3 && qc.rsid_mapping.unmatched == 1 },
+                { assert qc.removed.no_rsid_after_mapping == 1 },
+                { assert snapshot(process.out.sumstats, qc).match() }
+            )
+        }
+    }
+
+    test("bmi - stub") {
+
+        options "-stub"
+
+        when {
+            params { outdir = "$outputDir" }
+            process {
+                """
+                input[0] = Channel.of([ [ id:'bmi' ], file("\${params.lava_test_data}/bmi.sumstats.txt", checkIfExists: true), [], [] ])
+                """
+            }
+        }
+
+        then {
+            assertAll(
+                { assert process.success },
+                { assert snapshot(process.out.sumstats, process.out.qc).match() }
+            )
+        }
+    }
+}

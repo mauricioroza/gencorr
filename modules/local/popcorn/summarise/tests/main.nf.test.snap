@@ -1,0 +1,26 @@
+{
+    "two ok pairs + one failed pair": {
+        "content": [
+            [
+                "gencorr.popcorn.tsv:md5,e86af9775b3c706903334067a2d21101"
+            ]
+        ],
+        "timestamp": "2026-11-25T13:50:21.68092208",
+        "meta": {
+            "nf-test": "0.9.5",
+            "nextflow": "26.10.5"
+        }
+    },
+    "stub": {
+        "content": [
+            [
+                "gencorr.popcorn.tsv:md5,d41d8cd98f00b204e9800998ecf8427e"
+            ]
+        ],
+        "timestamp": "2026-11-09T12:08:58.263891837",
+        "meta": {
+            "nf-test": "0.9.5",
+            "nextflow": "26.10.5"
+        }
+    }
+}

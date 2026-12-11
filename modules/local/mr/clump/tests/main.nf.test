@@ -1,0 +1,97 @@
+// Module test: MR_CLUMP
+// Setup: HARMONIZE_SUMSTATS -> EXPORT_SUMSTATS(mr_clump, --max-p 5e-8) on the
+// LAVA vignette bmi GWAS; reference: LAVA's g1000_test PLINK files (pinned commit).
+// The snapshot holds the index variants (PLINK clumping is deterministic); they
+// are the instruments committed in tests/data/mr/bmi.clumped.
+nextflow_process {
+
+    name "Test Process MR_CLUMP"
+    script "../main.nf"
+    process "MR_CLUMP"
+    config "./nextflow.config"
+
+    tag "modules"
+    tag "modules_local"
+    tag "mr"
+    tag "mr/clump"
+    tag "harmonize_sumstats"
+    tag "export_sumstats"
+
+    setup {
+        run("HARMONIZE_SUMSTATS") {
+            script "../../../harmonize_sumstats/main.nf"
+            process {
+                """
+                input[0] = Channel.of(
+                    [ [ id:'bmi' ], file("\${params.lava_test_data}/bmi.sumstats.txt", checkIfExists: true), [], [] ]
+                )
+                """
+            }
+        }
+        run("EXPORT_SUMSTATS") {
+            script "../../../export_sumstats/main.nf"
+            process {
+                """
+                input[0] = HARMONIZE_SUMSTATS.out.sumstats
+                input[1] = 'mr_clump'
+                input[2] = []
+                """
+            }
+        }
+    }
+
+    test("bmi - g1000_test reference") {
+
+        when {
+            params { outdir = "$outputDir" }
+            process {
+                """
+                input[0] = EXPORT_SUMSTATS.out.sumstats.map { meta, f ->
+                    [ meta, f, 'g1000_test', [ 'bed', 'bim', 'fam' ].collect { ext ->
+                        file("\${params.lava_test_data}/g1000_test.\${ext}", checkIfExists: true) } ]
+                }
+                """
+            }
+        }
+
+        then {
+            def clumped = path(process.out.clumped[0][1]).readLines()
+                .collect { line -> line.trim().split(/\s+/) }
+                .findAll { f -> f.size() > 3 && f[2] != 'SNP' }
+            def expected = new File("${baseDir}/tests/data/mr/bmi.clumped").readLines().drop(1)
+                .collect { line -> line.split('\t')[1] }
+            assertAll(
+                { assert process.success },
+                { assert clumped.size() == 19 },
+                { assert clumped.collect { f -> f[2] }.toSet() == expected.toSet() },
+                // the configured options reached PLINK
+                { assert path(process.out.clumped[0][2]).text.contains('--clump-r2 0.001') },
+                { assert snapshot(clumped.collect { f -> "${f[0]}:${f[3]}:${f[2]}" }.sort(), process.out.versions_plink).match() }
+            )
+        }
+    }
+
+    test("stub") {
+
+        options "-stub"
+
+        when {
+            params { outdir = "$outputDir" }
+            process {
+                """
+                input[0] = EXPORT_SUMSTATS.out.sumstats.map { meta, f ->
+                    [ meta, f, 'g1000_test', [ 'bed', 'bim', 'fam' ].collect { ext ->
+                        file("\${params.lava_test_data}/g1000_test.\${ext}", checkIfExists: true) } ]
+                }
+                """
+            }
+        }
+
+        then {
+            assertAll(
+                { assert process.success },
+                { assert snapshot(process.out.versions_plink).match() }
+            )
+        }
+    }
+}

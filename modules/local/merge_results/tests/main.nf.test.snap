@@ -1,0 +1,36 @@
+{
+    "one results table": {
+        "content": [
+            [
+                [
+                    {
+                        "id": "gencorr_results"
+                    },
+                    "gencorr_results.tsv:md5,55f5f8eebc7dc54fa7d08e55fb105d6e"
+                ]
+            ]
+        ],
+        "timestamp": "2026-11-26T14:15:43.373215225",
+        "meta": {
+            "nf-test": "0.9.5",
+            "nextflow": "26.10.5"
+        }
+    },
+    "stub": {
+        "content": [
+            [
+                [
+                    {
+                        "id": "gencorr_results"
+                    },
+                    "gencorr_results.tsv:md5,d41d8cd98f00b204e9800998ecf8427e"
+                ]
+            ]
+        ],
+        "timestamp": "2026-11-06T19:46:29.849127097",
+        "meta": {
+            "nf-test": "0.9.3",
+            "nextflow": "25.10.6"
+        }
+    }
+}

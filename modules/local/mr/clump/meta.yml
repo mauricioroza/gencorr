@@ -1,0 +1,80 @@
+name: "mr_clump"
+description: Independent instruments for Mendelian randomization, PLINK 1.9
+  clumping of an exposure's genome-wide significant variants against the LD
+  reference of its ancestry
+keywords:
+  - mendelian randomization
+  - clumping
+  - plink
+  - gwas
+  - instruments
+tools:
+  - plink:
+      description: Whole genome association analysis toolset (PLINK 1.9)
+      homepage: "https://www.cog-genomics.org/plink/1.9/"
+      documentation: "https://www.cog-genomics.org/plink/1.9/postproc#clump"
+      tool_dev_url: "https://github.com/chrchang/plink-ng"
+      doi: "10.1186/s13742-015-0047-8"
+      licence: ["GPL-3.0-or-later"]
+      identifier: biotools:plink
+      args_id: "$args"
+input:
+  - - meta:
+        type: map
+        description: Exposure meta map from the samplesheet, e.g. [ id:'bmi', ancestry:'EUR' ]
+    - candidates:
+        type: file
+        description: Instrument candidates (SNP, P), export_sumstats.py format
+          mr_clump, already restricted to P below the instrument threshold
+        pattern: "*.mr_clump.tsv"
+        ontologies: []
+    - ref_prefix:
+        type: string
+        description: Basename of the PLINK reference (the .bed/.bim/.fam prefix)
+    - ref_files:
+        type: file
+        description: PLINK reference files of the exposure's ancestry
+        pattern: "*.{bed,bim,fam}"
+        ontologies: []
+output:
+  clumped:
+    - - meta:
+          type: map
+          description: Exposure meta map, as given
+      - ${meta.id}.clumped:
+          type: file
+          description: PLINK .clumped table of index variants; empty when no
+            candidate is below the threshold or in the reference
+          pattern: "*.clumped"
+          ontologies: []
+      - ${meta.id}.clump.log:
+          type: file
+          description: PLINK log, listing index variants missing from the reference
+          pattern: "*.clump.log"
+          ontologies:
+            - edam: "http://edamontology.org/format_2330" # Textual format
+  versions_plink:
+    - - ${task.process}:
+          type: string
+          description: The name of the process
+      - plink:
+          type: string
+          description: The name of the tool
+      - "plink --version | sed -E 's/^PLINK v([^ ]+).*/\\1/'":
+          type: eval
+          description: The expression to obtain the version of the tool
+topics:
+  versions:
+    - - ${task.process}:
+          type: string
+          description: The name of the process
+      - plink:
+          type: string
+          description: The name of the tool
+      - "plink --version | sed -E 's/^PLINK v([^ ]+).*/\\1/'":
+          type: eval
+          description: The expression to obtain the version of the tool
+authors:
+  - "@mauricioroza"
+maintainers:
+  - "@mauricioroza"

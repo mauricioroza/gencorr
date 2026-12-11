@@ -1,8 +1,8 @@
 {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
-    "$id": "https://raw.githubusercontent.com/karlssonlab/gencorr/master/nextflow_schema.json",
-    "title": "karlssonlab/gencorr pipeline parameters",
-    "description": "Global (LDSC) and local (LAVA) genetic correlation from GWAS summary statistics, with a pluggable method interface",
+    "$id": "https://raw.githubusercontent.com/mauricioroza/gencorr/master/nextflow_schema.json",
+    "title": "mauricioroza/gencorr pipeline parameters",
+    "description": "Global (LDSC, SumHer), local (LAVA) and cross-ancestry (Popcorn) genetic correlation from GWAS summary statistics, with a pluggable method interface",
     "type": "object",
     "$defs": {
         "input_output_options": {
@@ -19,8 +19,8 @@
                     "schema": "assets/schema_input.json",
                     "mimetype": "text/csv",
                     "pattern": "^\\S+\\.csv$",
-                    "description": "Path to comma-separated file containing information about the samples in the experiment.",
-                    "help_text": "You will need to create a design file with information about the samples in your experiment before running the pipeline. Use this parameter to specify its location. It has to be a comma-separated file with 3 columns, and a header row.",
+                    "description": "Samplesheet (CSV): one row per trait with columns id, sumstats [, n, n_cases, n_controls, pop_prev, colmap, ancestry, build, label].",
+                    "help_text": "See docs/usage.md. Binary traits need n_cases and n_controls; add pop_prev to also get liability-scale h2.",
                     "fa_icon": "fas fa-file-csv"
                 },
                 "outdir": {
@@ -28,6 +28,468 @@
                     "format": "directory-path",
                     "description": "The output directory where the results will be saved. You have to use absolute paths to storage on Cloud infrastructure.",
                     "fa_icon": "fas fa-folder-open"
+                },
+                "methods": {
+                    "type": "string",
+                    "description": "Comma-separated methods to run.",
+                    "help_text": "Available: ldsc (global rg), lava (local rg), sumher (global rg, LDAK), popcorn (cross-ancestry rg), mr (two-sample Mendelian randomization; own table mr/gencorr_mr_results.tsv). New methods are added via the registry in subworkflows/local/utils_nfcore_gencorr_pipeline.",
+                    "default": "ldsc,lava",
+                    "pattern": "^[a-z0-9_]+(,[a-z0-9_]+)*$",
+                    "fa_icon": "fas fa-list"
+                },
+                "pair_mode": {
+                    "type": "string",
+                    "description": "How trait pairs are formed.",
+                    "help_text": "all: every pair of samplesheet traits. target: --targets against every other trait ('one vs group'). pairs: exactly the pairs in --pairs.",
+                    "default": "all",
+                    "enum": ["all", "target", "pairs"],
+                    "fa_icon": "fas fa-project-diagram"
+                },
+                "targets": {
+                    "type": "string",
+                    "description": "pair_mode target: comma-separated trait IDs to test against all other traits.",
+                    "fa_icon": "fas fa-bullseye"
+                },
+                "pairs": {
+                    "type": "string",
+                    "description": "pair_mode pairs: CSV/TSV with header trait1,trait2.",
+                    "format": "file-path",
+                    "exists": true,
+                    "fa_icon": "fas fa-file-csv"
+                },
+                "save_harmonized": {
+                    "type": "boolean",
+                    "description": "Publish the harmonized summary statistics (otherwise only their QC reports).",
+                    "default": false,
+                    "fa_icon": "fas fa-save"
+                },
+                "save_intermediates": {
+                    "type": "boolean",
+                    "description": "Publish munged LDSC files and per-chunk LAVA tables.",
+                    "default": false,
+                    "fa_icon": "fas fa-save"
+                },
+                "save_run_inputs": {
+                    "type": "boolean",
+                    "description": "Copy the samplesheet, pairs/score-file tables and config files of each launch to pipeline_info/run_inputs_<timestamp>/, with the command line and pipeline commit.",
+                    "help_text": "Config lines that set a secret, token, password or access key are written with the value replaced by '<redacted>'. Set to false if even the redacted configs should not be kept with the results.",
+                    "default": true,
+                    "fa_icon": "fas fa-save"
+                }
+            }
+        },
+        "harmonization_options": {
+            "title": "Harmonization options",
+            "type": "object",
+            "fa_icon": "fas fa-sliders-h",
+            "description": "How raw summary statistics are converted to the shared format.",
+            "properties": {
+                "z_priority": {
+                    "type": "string",
+                    "description": "Order in which the signed Z-score is derived: z (Z column), p (P + sign of effect), beta_se (BETA/SE).",
+                    "help_text": "Default 'z,p,beta_se' matches what LDSC munge and LAVA do with raw files.",
+                    "default": "z,p,beta_se",
+                    "pattern": "^(z|p|beta_se)(,(z|p|beta_se))*$"
+                },
+                "drop_ambiguous": {
+                    "type": "boolean",
+                    "description": "Remove strand-ambiguous A/T and C/G SNPs before any method.",
+                    "help_text": "Off by default to stay comparable with running LDSC/LAVA directly. LDSC munge always removes them for LDSC.",
+                    "default": false
+                },
+                "min_info": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1,
+                    "description": "Remove variants with imputation INFO <= this value, for all methods. 0 = off (default).",
+                    "help_text": "Same rule as LDSC munge (which uses 0.9 for LDSC only). Variants without an INFO value are kept. Ignored, with a warning in the QC report, for files without an INFO column.",
+                    "default": 0
+                },
+                "min_maf": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 0.5,
+                    "description": "Remove variants with minor allele frequency <= this value, for all methods. 0 = off (default).",
+                    "help_text": "MAF is taken from a MAF column, or computed as min(EAF, 1-EAF). Variants without a value are kept. Ignored, with a warning in the QC report, for files with neither column.",
+                    "default": 0
+                },
+                "rsid_map_grch37": {
+                    "type": "string",
+                    "format": "file-path",
+                    "exists": true,
+                    "description": "rsID map for GRCh37 traits whose SNP IDs are not rsIDs: a PLINK .bim (e.g. the 1000G g1000_eur.bim) or a table with CHR, BP, SNP (and A1, A2) columns.",
+                    "help_text": "Used only for rows without an rsID (e.g. 'chr:pos:ref:alt' IDs, or files with no SNP column). Matched on chromosome, position and alleles (either order or strand). Unmatched rows are dropped and counted in the QC report. No liftover is needed: every method matches variants by rsID."
+                },
+                "rsid_map_grch38": {
+                    "type": "string",
+                    "format": "file-path",
+                    "exists": true,
+                    "description": "rsID map for traits with build = GRCh38 in the samplesheet; same format as --rsid_map_grch37, with GRCh38 positions.",
+                    "help_text": "E.g. a 1000 Genomes GRCh38 .bim, or a CHR/POS/ID/REF/ALT table extracted from dbSNP for GRCh38."
+                },
+                "gwascatalog_base": {
+                    "type": "string",
+                    "default": "https://ftp.ebi.ac.uk/pub/databases/gwas/summary_statistics",
+                    "description": "Root of the GWAS Catalog summary statistics, for samplesheet rows whose sumstats is an accession (GCST...).",
+                    "help_text": "Change it only to use a mirror, or a local folder with the same layout (<range>/<accession>/harmonised/)."
+                },
+                "gwascatalog_cache": {
+                    "type": "string",
+                    "format": "directory-path",
+                    "description": "Folder where studies downloaded from the GWAS Catalog are kept (one subfolder per accession) and reused by later runs.",
+                    "help_text": "Without it, downloads live in the work directory and are reused only with -resume. Delete a study's subfolder to download it again."
+                }
+            }
+        },
+        "ldsc_options": {
+            "title": "LDSC options",
+            "type": "object",
+            "fa_icon": "fas fa-chart-line",
+            "description": "Global genetic correlation (LD score regression).",
+            "properties": {
+                "ldsc_ld": {
+                    "type": "string",
+                    "description": "Directory with LDSC reference LD scores (e.g. eur_w_ld_chr/).",
+                    "format": "directory-path",
+                    "exists": true
+                },
+                "ldsc_w_ld": {
+                    "type": "string",
+                    "description": "Directory with regression-weight LD scores. Default: same as --ldsc_ld.",
+                    "format": "directory-path",
+                    "exists": true
+                },
+                "ldsc_ld_prefix": {
+                    "type": "string",
+                    "description": "File prefix inside the LD-score directory ('' for eur_w_ld_chr, whose files are 1.l2.ldscore.gz ...)."
+                },
+                "ldsc_ld_split_by_chr": {
+                    "type": "boolean",
+                    "description": "LD scores are split by chromosome (--ref-ld-chr). Set false for a single file set (--ref-ld).",
+                    "default": true
+                },
+                "ldsc_merge_alleles": {
+                    "type": "string",
+                    "description": "SNP list passed to munge_sumstats.py --merge-alleles (normally w_hm3.snplist).",
+                    "help_text": "Strongly recommended: without it, LDSC fails a pair when an rsID has different alleles in the two traits.",
+                    "format": "file-path",
+                    "exists": true
+                },
+                "ldsc_ld_eas": {
+                    "type": "string",
+                    "description": "LD scores for traits with ancestry = EAS in the samplesheet (e.g. the LDSC authors' eas_ldscores/). --ldsc_ld is used for EUR traits.",
+                    "help_text": "Same layout as --ldsc_ld (one file per chromosome with --ldsc_ld_split_by_chr). Only needed when at least one pair has two EAS traits.",
+                    "format": "directory-path",
+                    "exists": true
+                },
+                "ldsc_w_ld_eas": {
+                    "type": "string",
+                    "description": "Regression-weight LD scores for EAS traits (default: --ldsc_ld_eas).",
+                    "format": "directory-path",
+                    "exists": true
+                },
+                "ldsc_rg_batch_size": {
+                    "type": "integer",
+                    "description": "Maximum number of traits compared with one trait1 in a single ldsc --rg call. Batching does not change estimates.",
+                    "default": 50,
+                    "minimum": 1
+                }
+            }
+        },
+        "lava_options": {
+            "title": "LAVA options",
+            "type": "object",
+            "fa_icon": "fas fa-map-marked-alt",
+            "description": "Local genetic correlation (LAVA).",
+            "properties": {
+                "lava_ref": {
+                    "type": "string",
+                    "description": "LD reference prefix: PLINK (<prefix>.bed/.bim/.fam) or LAVA LD format (e.g. lava-ukb-v1.1).",
+                    "help_text": "For European-ancestry data the LAVA authors recommend their UK Biobank LD reference over 1000 Genomes (1000G can inflate type I error)."
+                },
+                "lava_ref_eas": {
+                    "type": "string",
+                    "description": "LD reference prefix for traits with ancestry = EAS (e.g. a 1000 Genomes EAS PLINK reference). --lava_ref is used for EUR traits.",
+                    "help_text": "Only needed when at least one pair has two EAS traits. The default locus file (--lava_loci) was defined from European LD and is shared by all ancestries."
+                },
+                "lava_loci": {
+                    "type": "string",
+                    "description": "Locus definition file (LOC CHR START STOP). Default: LAVA's 2,495 GRCh37 blocks.",
+                    "default": "https://raw.githubusercontent.com/josefin-werme/LAVA/e729a245f7b6923967a96804fbf5246eadf2d6c6/support_data/blocks_s2500_m25_f1_w200.GRCh37_hg19.locfile",
+                    "format": "file-path"
+                },
+                "lava_overlap": {
+                    "type": "string",
+                    "description": "Sample-overlap correction: 'ldsc' (from LDSC intercepts), 'none', or a path to a matrix file.",
+                    "default": "ldsc"
+                },
+                "lava_snp_set": {
+                    "type": "string",
+                    "description": "Which SNPs a pair is analysed on.",
+                    "help_text": "pairwise: SNPs shared by the two traits (result independent of other traits). joint: SNPs shared by all traits in the run (LAVA multi-phenotype behaviour).",
+                    "default": "pairwise",
+                    "enum": ["pairwise", "joint"]
+                },
+                "lava_loci_per_chunk": {
+                    "type": "integer",
+                    "description": "Loci per LAVA task. Smaller = more parallel tasks. Does not change results.",
+                    "default": 250,
+                    "minimum": 1
+                },
+                "lava_univ_thresh": {
+                    "type": "number",
+                    "description": "Run the bivariate test only when both traits have local univariate p below this.",
+                    "help_text": "LAVA default 0.05. The LAVA authors suggest a Bonferroni-type threshold (e.g. 0.05/2495) for genome-wide screens.",
+                    "default": 0.05,
+                    "minimum": 0,
+                    "maximum": 1
+                },
+                "lava_adap_thresh": {
+                    "type": "string",
+                    "description": "p-value thresholds at which LAVA increases simulation iterations (1e4 -> 1e5 -> 1e6).",
+                    "default": "1e-4,1e-6"
+                },
+                "lava_param_lim": {
+                    "type": "number",
+                    "description": "Estimates beyond +/- this bound are set to NA (LAVA param.lim).",
+                    "default": 1.25
+                },
+                "lava_p_values": {
+                    "type": "boolean",
+                    "description": "Compute bivariate p-values.",
+                    "default": true
+                },
+                "lava_cis": {
+                    "type": "boolean",
+                    "description": "Compute 95% confidence intervals.",
+                    "default": true
+                },
+                "lava_seed": {
+                    "type": "integer",
+                    "description": "Base random seed; each (locus, pair) gets a seed derived from it.",
+                    "default": 20201231
+                },
+                "lava_mhc_region": {
+                    "type": "string",
+                    "pattern": "^(chr)?[0-9XYxy]+:[0-9]+-[0-9]+$",
+                    "description": "Extended MHC region (CHR:START-STOP, coordinates of the locus file). Loci overlapping it get extra.in_mhc = true.",
+                    "help_text": "Long-range LD in the MHC inflates local estimates, so LAVA studies usually exclude it. The default 6:25000000-34000000 is GRCh37, the build of LAVA's own locus file.",
+                    "default": "6:25000000-34000000"
+                },
+                "lava_exclude_mhc": {
+                    "type": "boolean",
+                    "description": "Do not analyse loci overlapping --lava_mhc_region (their rows get status excluded_mhc).",
+                    "help_text": "Off by default so the MHC is still reported, flagged by extra.in_mhc. Excluded rows are not counted in n_tests, so p_bonferroni and q_fdr are computed without them."
+                },
+                "lava_snp_list": {
+                    "type": "string",
+                    "format": "file-path",
+                    "exists": true,
+                    "description": "Restrict LAVA to the SNP IDs in this list (first column; e.g. w_hm3.snplist). Default: all SNPs.",
+                    "help_text": "E.g. HapMap3 SNPs only (w_hm3.snplist). Fewer SNPs = more robust to imputation quality and faster, but less information and some loci become sparse. Recorded in the results ('extra.snp_set')."
+                }
+            }
+        },
+        "sumher_options": {
+            "title": "SumHer options",
+            "type": "object",
+            "fa_icon": "fas fa-link",
+            "description": "Global genetic correlation with SumHer (LDAK 6, ldak6 --sum-cors).",
+            "properties": {
+                "sumher_tagfile": {
+                    "type": "string",
+                    "description": "LDAK tagging file for EUR traits, plain or gzipped (e.g. LDAK-Thin HapMap3 GBR: ldak.thin.hapmap.gbr.tagging).",
+                    "help_text": "Pre-computed tagging files are at dougspeed.com (Pre-computed Tagging Files); LDAK recommends the LDAK-Thin model for genetic correlation. Current releases name predictors by rsID (nothing else to set); older releases use CHR:BP (GRCh37): then also set --sumher_snp_positions.",
+                    "format": "file-path",
+                    "exists": true
+                },
+                "sumher_tagfile_eas": {
+                    "type": "string",
+                    "description": "LDAK tagging file for EAS traits (e.g. ldak.thin.hapmap.eas.tagging).",
+                    "format": "file-path",
+                    "exists": true
+                },
+                "sumher_snp_positions": {
+                    "type": "string",
+                    "description": "rsID to GRCh37 position table (PLINK .bim such as g1000_eur.bim, or a CHR/BP/SNP table). When given, SumHer input names variants CHR:BP; otherwise rsIDs. Only for tagging files with CHR:BP names (older LDAK releases); current pre-computed files use rsIDs.",
+                    "format": "file-path",
+                    "exists": true
+                },
+                "sumher_cutoff": {
+                    "type": "number",
+                    "description": "LDAK --cutoff: exclude predictors that individually explain more than this share of phenotypic variance.",
+                    "default": 0.01,
+                    "minimum": 0,
+                    "maximum": 1
+                },
+                "sumher_genomic_control": {
+                    "type": "boolean",
+                    "description": "LDAK --genomic-control YES (model multiplicative inflation of test statistics). Default false = NO; LDAK 6's own default is different.",
+                    "default": false
+                }
+            }
+        },
+        "popcorn_options": {
+            "title": "Popcorn options",
+            "type": "object",
+            "fa_icon": "fas fa-globe",
+            "description": "Cross-ancestry genetic correlation with Popcorn, for pairs whose traits have different ancestry.",
+            "properties": {
+                "popcorn_cfile": {
+                    "type": "string",
+                    "description": "Popcorn score file for the two populations (from `popcorn compute --bfile1 <EUR> --bfile2 <EAS>`, or the authors' pre-computed 1000 Genomes EUR/EAS scores). Plain or gzipped.",
+                    "format": "file-path",
+                    "exists": true
+                },
+                "popcorn_cfile_ancestries": {
+                    "type": "string",
+                    "description": "Ancestries of the score file's population 1 and 2, in that order.",
+                    "default": "EUR,EAS",
+                    "pattern": "^(EUR,EAS|EAS,EUR)$"
+                },
+                "popcorn_gen_effect": {
+                    "type": "boolean",
+                    "description": "Estimate the genetic effect correlation (--gen_effect) instead of the genetic impact correlation. The score file must be computed with --gen_effect too.",
+                    "default": false
+                },
+                "popcorn_use_mle": {
+                    "type": "boolean",
+                    "description": "Fit by maximum likelihood (--use_mle) instead of Popcorn's default regression, which its authors recommend.",
+                    "default": false
+                },
+                "popcorn_cfiles": {
+                    "type": "string",
+                    "format": "file-path",
+                    "exists": true,
+                    "description": "CSV with header ancestry_1,ancestry_2,cfile: one pre-computed Popcorn score file per ancestry pair, populations in the file's order.",
+                    "help_text": "For runs with several cross-ancestry pairs (e.g. EUR x EAS and EUR x AFR). Takes precedence over --popcorn_cfile and over computing scores."
+                },
+                "popcorn_ref": {
+                    "type": "string",
+                    "description": "PLINK prefix of a EUR reference (e.g. 1000G g1000_eur) used to compute Popcorn score files for ancestry pairs without a given score file.",
+                    "help_text": "Other ancestries: --popcorn_ref_eas, --popcorn_ref_afr, --popcorn_ref_sas. Computing takes minutes to hours per ancestry pair (keep results with --popcorn_cache). AMR is not supported by Popcorn (admixed)."
+                },
+                "popcorn_ref_eas": {
+                    "type": "string",
+                    "description": "PLINK prefix of an EAS reference for computed Popcorn score files."
+                },
+                "popcorn_ref_afr": {
+                    "type": "string",
+                    "description": "PLINK prefix of an AFR reference for computed Popcorn score files."
+                },
+                "popcorn_ref_sas": {
+                    "type": "string",
+                    "description": "PLINK prefix of a SAS reference for computed Popcorn score files."
+                },
+                "popcorn_extract": {
+                    "type": "string",
+                    "format": "file-path",
+                    "exists": true,
+                    "description": "SNP list for computed score files (first column; default: --ldsc_merge_alleles, i.e. HapMap3)."
+                },
+                "popcorn_maf": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 0.5,
+                    "description": "MAF cut-off for computed score files (popcorn compute --maf; Popcorn suggests at least 0.01). Default: Popcorn's."
+                },
+                "popcorn_cache": {
+                    "type": "string",
+                    "format": "directory-path",
+                    "description": "Folder to keep computed Popcorn score files across runs (storeDir)."
+                }
+            }
+        },
+        "mr_options": {
+            "title": "Mendelian randomization options",
+            "type": "object",
+            "fa_icon": "fas fa-arrow-right",
+            "description": "Two-sample Mendelian randomization (MendelianRandomization 0.10.0, PLINK 1.9 clumping). Results: mr/gencorr_mr_results.tsv; see docs/mr.md.",
+            "properties": {
+                "mr_clump_ref": {
+                    "type": "string",
+                    "description": "PLINK prefix (.bed/.bim/.fam) of the EUR LD reference used to clump instruments (e.g. 1000 Genomes g1000_eur).",
+                    "help_text": "Other ancestries: --mr_clump_ref_eas, _afr, _sas, _amr. Instruments missing from the reference are not used (count in extra.clump_top_missing_in_ref)."
+                },
+                "mr_clump_ref_eas": {
+                    "type": "string",
+                    "description": "PLINK prefix of the EAS clumping reference."
+                },
+                "mr_clump_ref_afr": {
+                    "type": "string",
+                    "description": "PLINK prefix of the AFR clumping reference."
+                },
+                "mr_clump_ref_sas": {
+                    "type": "string",
+                    "description": "PLINK prefix of the SAS clumping reference."
+                },
+                "mr_clump_ref_amr": {
+                    "type": "string",
+                    "description": "PLINK prefix of the AMR clumping reference."
+                },
+                "mr_direction": {
+                    "type": "string",
+                    "default": "both",
+                    "enum": ["both", "forward"],
+                    "description": "Analyse each pair in both directions, or only trait1 -> trait2 (pair_mode target: target -> other trait)."
+                },
+                "mr_pval": {
+                    "type": "string",
+                    "default": "5e-8",
+                    "pattern": "^(0?\\.[0-9]+|[0-9]+(\\.[0-9]+)?[eE]-[0-9]+)$",
+                    "description": "Instrument threshold: p-value in the exposure GWAS (e.g. 5e-8 or 0.00001).",
+                    "help_text": "A string so that scientific notation (5e-8) given on the command line is accepted."
+                },
+                "mr_clump_r2": {
+                    "type": "number",
+                    "default": 0.001,
+                    "description": "Clumping r2 (PLINK --clump-r2)."
+                },
+                "mr_clump_kb": {
+                    "type": "integer",
+                    "default": 10000,
+                    "description": "Clumping window in kb (PLINK --clump-kb)."
+                },
+                "mr_estimators": {
+                    "type": "string",
+                    "default": "ivw,egger,weighted_median,weighted_mode,conmix",
+                    "pattern": "^[a-z_]+(,[a-z_]+)*$",
+                    "description": "Comma-separated estimators: ivw, egger, weighted_median, weighted_mode, conmix. A Wald ratio is added when only one instrument is left."
+                },
+                "mr_palindromic": {
+                    "type": "string",
+                    "default": "infer",
+                    "enum": ["infer", "drop"],
+                    "description": "Palindromic (A/T, C/G) instruments: infer the strand from EAF (dropped when an EAF is missing or close to 0.5) or always drop them."
+                },
+                "mr_eaf_tolerance": {
+                    "type": "number",
+                    "default": 0.08,
+                    "description": "Palindromic instruments with an EAF within 0.5 +/- this value are dropped (--mr_palindromic infer)."
+                },
+                "mr_steiger_filter": {
+                    "type": "boolean",
+                    "description": "Remove instruments that explain more variance in the outcome than in the exposure (Steiger filtering). The Steiger direction test is reported either way."
+                },
+                "mr_exclude_mhc": {
+                    "type": "boolean",
+                    "description": "Drop instruments in --mr_mhc_region (positions of the clumping reference)."
+                },
+                "mr_mhc_region": {
+                    "type": "string",
+                    "default": "6:25000000-34000000",
+                    "pattern": "^(chr)?[0-9XYxy]+:[0-9]+-[0-9]+$",
+                    "description": "MHC region in the build of the clumping reference (GRCh37 for 1000 Genomes); instruments there are counted in extra.n_mhc_instruments."
+                },
+                "mr_seed": {
+                    "type": "integer",
+                    "default": 20201231,
+                    "description": "Base seed for the bootstrap estimators (seeded per exposure, outcome and estimator)."
+                },
+                "mr_iterations": {
+                    "type": "integer",
+                    "default": 10000,
+                    "description": "Bootstrap iterations for the weighted median and weighted mode SEs."
                 }
             }
         },
@@ -140,11 +602,138 @@
                     "description": "Display hidden parameters in the help message (only works when --help or --help_full are provided)."
                 }
             }
+        },
+        "other_ancestry_references": {
+            "title": "References for EAS, AFR, SAS and AMR traits",
+            "type": "object",
+            "fa_icon": "fas fa-globe",
+            "description": "Per-ancestry references beyond --ldsc_ld_eas/--lava_ref_eas/--sumher_tagfile_eas. Needed only for ancestries that have same-ancestry pairs; see docs/usage.md (Ancestry).",
+            "properties": {
+                "ldsc_ld_prefix_eas": {
+                    "type": "string",
+                    "description": "File prefix inside --ldsc_ld_eas (default: --ldsc_ld_prefix), e.g. 'UKBB.EAS' for Pan-UKB files."
+                },
+                "ldsc_ld_split_by_chr_eas": {
+                    "type": "boolean",
+                    "description": "EAS LD scores are split by chromosome (default: --ldsc_ld_split_by_chr). Pan-UKB files are not (set false)."
+                },
+                "ldsc_ld_afr": {
+                    "type": "string",
+                    "format": "directory-path",
+                    "exists": true,
+                    "description": "LD scores for traits with ancestry = AFR (e.g. Pan-UKB AFR LD scores)."
+                },
+                "ldsc_w_ld_afr": {
+                    "type": "string",
+                    "format": "directory-path",
+                    "exists": true,
+                    "description": "Regression-weight LD scores for AFR traits (default: --ldsc_ld_afr)."
+                },
+                "ldsc_ld_prefix_afr": {
+                    "type": "string",
+                    "description": "File prefix inside --ldsc_ld_afr (default: --ldsc_ld_prefix), e.g. 'UKBB.AFR' for Pan-UKB files."
+                },
+                "ldsc_ld_split_by_chr_afr": {
+                    "type": "boolean",
+                    "description": "AFR LD scores are split by chromosome (default: --ldsc_ld_split_by_chr). Pan-UKB files are not (set false)."
+                },
+                "lava_ref_afr": {
+                    "type": "string",
+                    "description": "LAVA LD reference prefix for AFR traits (e.g. 1000 Genomes g1000_afr)."
+                },
+                "sumher_tagfile_afr": {
+                    "type": "string",
+                    "format": "file-path",
+                    "exists": true,
+                    "description": "LDAK tagging file for AFR traits (e.g. ldak.thin.hapmap.afr.tagging)."
+                },
+                "ldsc_ld_sas": {
+                    "type": "string",
+                    "format": "directory-path",
+                    "exists": true,
+                    "description": "LD scores for traits with ancestry = SAS (e.g. Pan-UKB CSA LD scores)."
+                },
+                "ldsc_w_ld_sas": {
+                    "type": "string",
+                    "format": "directory-path",
+                    "exists": true,
+                    "description": "Regression-weight LD scores for SAS traits (default: --ldsc_ld_sas)."
+                },
+                "ldsc_ld_prefix_sas": {
+                    "type": "string",
+                    "description": "File prefix inside --ldsc_ld_sas (default: --ldsc_ld_prefix), e.g. 'UKBB.CSA' for Pan-UKB files."
+                },
+                "ldsc_ld_split_by_chr_sas": {
+                    "type": "boolean",
+                    "description": "SAS LD scores are split by chromosome (default: --ldsc_ld_split_by_chr). Pan-UKB files are not (set false)."
+                },
+                "lava_ref_sas": {
+                    "type": "string",
+                    "description": "LAVA LD reference prefix for SAS traits (e.g. 1000 Genomes g1000_sas)."
+                },
+                "sumher_tagfile_sas": {
+                    "type": "string",
+                    "format": "file-path",
+                    "exists": true,
+                    "description": "LDAK tagging file for SAS traits (e.g. ldak.thin.hapmap.sas.tagging)."
+                },
+                "ldsc_ld_amr": {
+                    "type": "string",
+                    "format": "directory-path",
+                    "exists": true,
+                    "description": "LD scores for traits with ancestry = AMR (e.g. Pan-UKB AMR LD scores)."
+                },
+                "ldsc_w_ld_amr": {
+                    "type": "string",
+                    "format": "directory-path",
+                    "exists": true,
+                    "description": "Regression-weight LD scores for AMR traits (default: --ldsc_ld_amr)."
+                },
+                "ldsc_ld_prefix_amr": {
+                    "type": "string",
+                    "description": "File prefix inside --ldsc_ld_amr (default: --ldsc_ld_prefix), e.g. 'UKBB.AMR' for Pan-UKB files."
+                },
+                "ldsc_ld_split_by_chr_amr": {
+                    "type": "boolean",
+                    "description": "AMR LD scores are split by chromosome (default: --ldsc_ld_split_by_chr). Pan-UKB files are not (set false)."
+                },
+                "lava_ref_amr": {
+                    "type": "string",
+                    "description": "LAVA LD reference prefix for AMR traits (e.g. 1000 Genomes g1000_amr)."
+                },
+                "sumher_tagfile_amr": {
+                    "type": "string",
+                    "format": "file-path",
+                    "exists": true,
+                    "description": "LDAK tagging file for AMR traits. LDAK publishes none: compute one with ldak --calc-tagging from an AMR reference."
+                }
+            }
         }
     },
     "allOf": [
         {
             "$ref": "#/$defs/input_output_options"
+        },
+        {
+            "$ref": "#/$defs/harmonization_options"
+        },
+        {
+            "$ref": "#/$defs/ldsc_options"
+        },
+        {
+            "$ref": "#/$defs/lava_options"
+        },
+        {
+            "$ref": "#/$defs/sumher_options"
+        },
+        {
+            "$ref": "#/$defs/popcorn_options"
+        },
+        {
+            "$ref": "#/$defs/mr_options"
+        },
+        {
+            "$ref": "#/$defs/other_ancestry_references"
         },
         {
             "$ref": "#/$defs/institutional_config_options"

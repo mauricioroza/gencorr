@@ -1,0 +1,125 @@
+{
+    "-profile test --methods ldsc,mr": {
+        "content": [
+            {
+                "EXPORT_MR": {
+                    "pandas": "2.2.3",
+                    "python": "3.12.3"
+                },
+                "EXPORT_MR_CLUMP": {
+                    "pandas": "2.2.3",
+                    "python": "3.12.3"
+                },
+                "EXPORT_SUMSTATS": {
+                    "pandas": "2.2.3",
+                    "python": "3.12.3"
+                },
+                "HARMONIZE_SUMSTATS": {
+                    "numpy": "2.2.2",
+                    "pandas": "2.2.3",
+                    "python": "3.12.3",
+                    "scipy": "1.15.1"
+                },
+                "LDSC_H2": {
+                    "ldsc": "3.0.1"
+                },
+                "LDSC_MUNGE": {
+                    "ldsc": "3.0.1"
+                },
+                "LDSC_RG": {
+                    "ldsc": "3.0.1"
+                },
+                "LDSC_SUMMARISE": {
+                    "numpy": "2.2.2",
+                    "pandas": "2.2.3",
+                    "python": "3.12.3"
+                },
+                "MERGE_ALL": {
+                    "pandas": "2.2.3",
+                    "python": "3.12.3"
+                },
+                "MR_CLUMP": {
+                    "plink": "1.90b6.21"
+                },
+                "MR_RUN": {
+                    "mendelianrandomization": "0.10.0",
+                    "r-base": "4.4.2"
+                },
+                "MR_SUMMARISE": {
+                    "pandas": "2.2.3",
+                    "python": "3.12.3"
+                },
+                "Workflow": {
+                    "mauricioroza/gencorr": "v0.1.0"
+                }
+            },
+            [
+                "bmi|depression|ivw|ok|15|0.006",
+                "bmi|depression|egger|ok|15|0.049",
+                "bmi|depression|weighted_median|ok|15|0.021",
+                "bmi|depression|weighted_mode|ok|15|0.026",
+                "bmi|depression|conmix|ok|15|-0.071",
+                "bmi|neuro|ivw|ok|17|0.011",
+                "bmi|neuro|egger|ok|17|0.026",
+                "bmi|neuro|weighted_median|ok|17|0.017",
+                "bmi|neuro|weighted_mode|ok|17|0.019",
+                "bmi|neuro|conmix|ok|17|0.023",
+                "bmi|rheuma|ivw|ok|15|0.216",
+                "bmi|rheuma|egger|ok|15|-0.134",
+                "bmi|rheuma|weighted_median|ok|15|0.020",
+                "bmi|rheuma|weighted_mode|ok|15|-0.027",
+                "bmi|rheuma|conmix|ok|15|0.040",
+                "depression|bmi|ivw|ok|6|0.099",
+                "depression|bmi|egger|ok|6|-1.514",
+                "depression|bmi|weighted_median|ok|6|-0.099",
+                "depression|bmi|weighted_mode|ok|6|-0.542",
+                "depression|bmi|conmix|ok|6|1.718",
+                "depression|neuro|ivw|ok|7|0.412",
+                "depression|neuro|egger|ok|7|0.372",
+                "depression|neuro|weighted_median|ok|7|0.386",
+                "depression|neuro|weighted_mode|ok|7|0.352",
+                "depression|neuro|conmix|ok|7|0.370",
+                "depression|rheuma|ivw|ok|5|-0.224",
+                "depression|rheuma|egger|ok|5|-1.305",
+                "depression|rheuma|weighted_median|ok|5|-0.339",
+                "depression|rheuma|weighted_mode|ok|5|-0.811",
+                "depression|rheuma|conmix|ok|5|-0.934",
+                "neuro|bmi|ivw|ok|8|0.323",
+                "neuro|bmi|egger|ok|8|4.495",
+                "neuro|bmi|weighted_median|ok|8|-0.120",
+                "neuro|bmi|weighted_mode|ok|8|-0.232",
+                "neuro|bmi|conmix|ok|8|-0.122",
+                "neuro|depression|ivw|ok|10|1.095",
+                "neuro|depression|egger|ok|10|0.265",
+                "neuro|depression|weighted_median|ok|10|1.155",
+                "neuro|depression|weighted_mode|ok|10|1.141",
+                "neuro|depression|conmix|ok|10|1.234",
+                "neuro|rheuma|ivw|ok|6|3.047",
+                "neuro|rheuma|egger|ok|6|-8.080",
+                "neuro|rheuma|weighted_median|ok|6|1.946",
+                "neuro|rheuma|weighted_mode|ok|6|1.182",
+                "neuro|rheuma|conmix|ok|6|1.336",
+                "rheuma|bmi|ivw|ok|5|0.053",
+                "rheuma|bmi|egger|ok|5|0.049",
+                "rheuma|bmi|weighted_median|ok|5|0.005",
+                "rheuma|bmi|weighted_mode|ok|5|-0.021",
+                "rheuma|bmi|conmix|ok|5|0.139",
+                "rheuma|depression|ivw|ok|2|0.004",
+                "rheuma|depression|egger|too_few_instruments|2|NA",
+                "rheuma|depression|weighted_median|too_few_instruments|2|NA",
+                "rheuma|depression|weighted_mode|too_few_instruments|2|NA",
+                "rheuma|depression|conmix|too_few_instruments|2|NA",
+                "rheuma|neuro|ivw|ok|5|0.007",
+                "rheuma|neuro|egger|ok|5|0.004",
+                "rheuma|neuro|weighted_median|ok|5|0.008",
+                "rheuma|neuro|weighted_mode|ok|5|0.008",
+                "rheuma|neuro|conmix|ok|5|0.009"
+            ]
+        ],
+        "timestamp": "2026-12-08T13:25:25.95042657",
+        "meta": {
+            "nf-test": "0.9.5",
+            "nextflow": "26.10.5"
+        }
+    }
+}

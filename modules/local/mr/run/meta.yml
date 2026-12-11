@@ -1,0 +1,115 @@
+name: "mr_run"
+description: Two-sample Mendelian randomization of one exposure on each of its
+  outcomes (bin/run_mr.R with MendelianRandomization) - allele alignment, Steiger,
+  IVW, MR-Egger, weighted median, weighted mode and contamination mixture
+keywords:
+  - mendelian randomization
+  - causal inference
+  - gwas
+  - summary statistics
+tools:
+  - mendelianrandomization:
+      description: R package for Mendelian randomization analyses using summarized data
+      homepage: "https://cran.r-project.org/package=MendelianRandomization"
+      documentation: "https://cran.r-project.org/web/packages/MendelianRandomization/MendelianRandomization.pdf"
+      tool_dev_url: "https://cran.r-project.org/package=MendelianRandomization"
+      doi: "10.1093/ije/dyx034"
+      licence: ["GPL-2.0-only", "GPL-3.0-only"]
+      identifier: ""
+      args_id: "$args"
+input:
+  - - meta:
+        type: map
+        description: Exposure meta map from the samplesheet, e.g. [ id:'bmi', ancestry:'EUR' ];
+          n_cases/n_controls, samp_prev or effect_scale log_odds mark a binary trait;
+          effect_scale (log_odds | linear) sets the unit label
+    - exposure:
+        type: file
+        description: Exposure effect sizes, export_sumstats.py format mr
+        pattern: "*.mr.tsv"
+        ontologies: []
+    - clumped:
+        type: file
+        description: MR_CLUMP index variants of the exposure
+        pattern: "*.clumped"
+        ontologies: []
+    - clump_log:
+        type: file
+        description: MR_CLUMP PLINK log (optional, [] for none)
+        pattern: "*.log"
+        ontologies: []
+    - outcome_metas:
+        type: list
+        description: Meta maps of the outcomes, in the order of outcome_files
+    - outcome_files:
+        type: file
+        description: Outcome effect sizes, export_sumstats.py format mr
+        pattern: "*.mr.tsv"
+        ontologies: []
+output:
+  results:
+    - - meta:
+          type: map
+          description: Exposure meta map, as given
+      - ${meta.id}.mr_results.tsv:
+          type: file
+          description: MR results (gencorr_common.MR_RESULT_COLUMNS), one row per
+            outcome and estimator, pair-level statuses with estimator NA
+          pattern: "*.mr_results.tsv"
+          ontologies:
+            - edam: "http://edamontology.org/format_3475" # TSV
+  instruments:
+    - - meta:
+          type: map
+          description: Exposure meta map, as given
+      - ${meta.id}.mr_instruments.tsv:
+          type: file
+          description: One row per outcome and instrument - effects, alignment,
+            drop reason, Wald ratio, F, Steiger r2, leave-one-out IVW
+          pattern: "*.mr_instruments.tsv"
+          ontologies:
+            - edam: "http://edamontology.org/format_3475" # TSV
+  versions_r:
+    - - ${task.process}:
+          type: string
+          description: The name of the process
+      - r-base:
+          type: string
+          description: The name of the tool
+      - "Rscript -e 'cat(as.character(getRversion()))'":
+          type: eval
+          description: The expression to obtain the version of the tool
+  versions_mendelianrandomization:
+    - - ${task.process}:
+          type: string
+          description: The name of the process
+      - mendelianrandomization:
+          type: string
+          description: The name of the tool
+      - 'Rscript -e ''cat(as.character(packageVersion("MendelianRandomization")))''':
+          type: eval
+          description: The expression to obtain the version of the tool
+topics:
+  versions:
+    - - ${task.process}:
+          type: string
+          description: The name of the process
+      - r-base:
+          type: string
+          description: The name of the tool
+      - "Rscript -e 'cat(as.character(getRversion()))'":
+          type: eval
+          description: The expression to obtain the version of the tool
+    - - ${task.process}:
+          type: string
+          description: The name of the process
+      - mendelianrandomization:
+          type: string
+          description: The name of the tool
+      - 'Rscript -e ''cat(as.character(packageVersion("MendelianRandomization")))''':
+          type: eval
+          description: The expression to obtain the version of the tool
+authors:
+  - "@mauricioroza"
+maintainers:
+  - "@mauricioroza"

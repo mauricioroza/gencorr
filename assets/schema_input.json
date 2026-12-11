@@ -1,33 +1,92 @@
 {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
-    "$id": "https://raw.githubusercontent.com/karlssonlab/gencorr/master/assets/schema_input.json",
-    "title": "karlssonlab/gencorr pipeline - params.input schema",
-    "description": "Schema for the file provided with params.input",
+    "$id": "https://raw.githubusercontent.com/mauricioroza/gencorr/master/assets/schema_input.json",
+    "title": "mauricioroza/gencorr pipeline - params.input schema",
+    "description": "One row per GWAS summary statistics file (one trait).",
     "type": "array",
     "items": {
         "type": "object",
         "properties": {
-            "sample": {
+            "id": {
                 "type": "string",
-                "pattern": "^\\S+$",
-                "errorMessage": "Sample name must be provided and cannot contain spaces",
+                "pattern": "^[A-Za-z](_?[A-Za-z0-9.-])*$",
+                "errorMessage": "id must start with a letter and contain only letters, digits, '_', '.', '-', with no '__' and no trailing '_' ('__' joins trait IDs in pair and batch names; the id becomes a file name and a LAVA phenotype ID)",
                 "meta": ["id"]
             },
-            "fastq_1": {
+            "sumstats": {
                 "type": "string",
-                "format": "file-path",
-                "exists": true,
-                "pattern": "^([\\S\\s]*\\/)?[^\\s\\/]+\\.f(ast)?q\\.gz$",
-                "errorMessage": "FastQ file for reads 1 must be provided, cannot contain spaces and must have extension '.fq.gz' or '.fastq.gz'"
+                "pattern": "^\\S+$",
+                "description": "Path or URL of a summary statistics file, or a GWAS Catalog accession (e.g. GCST90000016) to download the study's harmonised file",
+                "errorMessage": "sumstats must be a path or URL of a summary statistics file (no spaces), or a GWAS Catalog accession such as GCST90000016"
             },
-            "fastq_2": {
+            "n": {
+                "type": "number",
+                "exclusiveMinimum": 0,
+                "errorMessage": "n must be a positive number (total sample size; used only when the file has no N column)",
+                "meta": ["n"]
+            },
+            "n_cases": {
+                "type": "number",
+                "exclusiveMinimum": 0,
+                "errorMessage": "n_cases must be a positive number",
+                "meta": ["n_cases"]
+            },
+            "n_controls": {
+                "type": "number",
+                "exclusiveMinimum": 0,
+                "errorMessage": "n_controls must be a positive number",
+                "meta": ["n_controls"]
+            },
+            "pop_prev": {
+                "type": "number",
+                "exclusiveMinimum": 0,
+                "exclusiveMaximum": 1,
+                "errorMessage": "pop_prev must be between 0 and 1 (population prevalence, binary traits only)",
+                "meta": ["pop_prev"]
+            },
+            "samp_prev": {
+                "type": "number",
+                "exclusiveMinimum": 0,
+                "exclusiveMaximum": 1,
+                "errorMessage": "samp_prev must be between 0 and 1 (proportion of cases in the sample, binary traits only; 0.5 when N is an effective N)",
+                "meta": ["samp_prev"]
+            },
+            "colmap": {
                 "type": "string",
-                "format": "file-path",
-                "exists": true,
-                "pattern": "^([\\S\\s]*\\/)?[^\\s\\/]+\\.f(ast)?q\\.gz$",
-                "errorMessage": "FastQ file for reads 2 cannot contain spaces and must have extension '.fq.gz' or '.fastq.gz'"
+                "pattern": "^([A-Z0-9]+=[^,=\\s']+)(,[A-Z0-9]+=[^,=\\s']+)*$",
+                "errorMessage": "colmap must look like 'Z=STAT,N=NMISS' (standard=source, comma-separated; no spaces or single quotes)",
+                "meta": ["colmap"]
+            },
+            "ancestry": {
+                "type": "string",
+                "enum": ["EUR", "EAS", "AFR", "SAS", "AMR", "MULTI"],
+                "errorMessage": "ancestry must be EUR, EAS, AFR, SAS, AMR or MULTI (GWAS ancestry; default EUR). It selects the LD references (--ldsc_ld/--lava_ref for EUR, --ldsc_ld_<anc>/--lava_ref_<anc> otherwise); pairs of different ancestry are analysed only by Popcorn. MULTI (multi-ancestry meta-analysis) is harmonized but not analysed (status multi_ancestry).",
+                "meta": ["ancestry"]
+            },
+            "build": {
+                "type": "string",
+                "enum": ["GRCh37", "GRCh38"],
+                "errorMessage": "build must be GRCh37 or GRCh38 (genome build of the file's positions; default GRCh37). Only used to pick the rsID map for variants without an rsID.",
+                "meta": ["build"]
+            },
+            "effect_scale": {
+                "type": "string",
+                "enum": ["log_odds", "linear"],
+                "errorMessage": "effect_scale must be log_odds or linear: the model behind the file's effect sizes (log_odds: logistic regression or odds ratios; linear: linear model, also for binary traits analysed as 0/1 such as Neale UKB). Empty: log_odds when n_cases/n_controls are given, linear otherwise. Used to label MR units.",
+                "meta": ["effect_scale"]
+            },
+            "label": {
+                "type": "string",
+                "errorMessage": "label is a free-text display name",
+                "meta": ["label"]
             }
         },
-        "required": ["sample", "fastq_1"]
+        "required": ["id", "sumstats"],
+        "dependentRequired": {
+            "n_cases": ["n_controls"],
+            "n_controls": ["n_cases"],
+            "samp_prev": ["pop_prev"]
+        },
+        "uniqueEntries": ["id"]
     }
 }

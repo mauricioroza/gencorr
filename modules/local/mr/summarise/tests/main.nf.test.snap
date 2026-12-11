@@ -1,0 +1,33 @@
+{
+    "stub": {
+        "content": [
+            [
+                "gencorr_mr_results.tsv:md5,d41d8cd98f00b204e9800998ecf8427e"
+            ]
+        ],
+        "timestamp": "2026-12-08T12:21:10.861472515",
+        "meta": {
+            "nf-test": "0.9.5",
+            "nextflow": "26.10.5"
+        }
+    },
+    "two tables + LDSC sampling correlation": {
+        "content": [
+            [
+                "gencorr_mr_results.tsv:md5,4e9585cb40f88149e4f7191cc13b11be"
+            ],
+            [
+                [
+                    "MR_SUMMARISE",
+                    "pandas",
+                    "2.2.3"
+                ]
+            ]
+        ],
+        "timestamp": "2026-12-08T12:21:06.25993947",
+        "meta": {
+            "nf-test": "0.9.5",
+            "nextflow": "26.10.5"
+        }
+    }
+}

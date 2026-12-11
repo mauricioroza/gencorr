@@ -1,0 +1,59 @@
+{
+    "bmi - stub": {
+        "content": [
+            [
+                [
+                    {
+                        "id": "bmi"
+                    },
+                    "bmi.sumstats.gz:md5,64db87031bf25ba711821813ea3cd062"
+                ]
+            ],
+            [
+                [
+                    {
+                        "id": "bmi"
+                    },
+                    "bmi.munge.log:md5,4c39b4d88e5e66958f251e012d2015ec"
+                ]
+            ],
+            [
+                [
+                    "LDSC_MUNGE",
+                    "ldsc",
+                    "3.0.1"
+                ]
+            ]
+        ],
+        "timestamp": "2026-11-16T10:01:02.773645792",
+        "meta": {
+            "nf-test": "0.9.5",
+            "nextflow": "26.10.5"
+        }
+    },
+    "bmi - with merge-alleles": {
+        "content": [
+            [
+                [
+                    {
+                        "id": "bmi"
+                    },
+                    "bmi.sumstats.gz:md5,b0ec423e5edef264505261a5aff5da7e"
+                ]
+            ],
+            "Writing summary statistics for 351471 SNPs (130393 with nonmissing beta) to bmi.sumstats.gz.",
+            [
+                [
+                    "LDSC_MUNGE",
+                    "ldsc",
+                    "3.0.1"
+                ]
+            ]
+        ],
+        "timestamp": "2026-11-16T10:00:41.268331558",
+        "meta": {
+            "nf-test": "0.9.5",
+            "nextflow": "26.10.5"
+        }
+    }
+}

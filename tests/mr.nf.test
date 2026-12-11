@@ -1,0 +1,118 @@
+nextflow_pipeline {
+
+    name "Test pipeline: Mendelian randomization"
+    script "../main.nf"
+    tag "pipeline"
+    tag "pipeline_mr"
+
+    test("-profile test --methods ldsc,mr") {
+        // 4 traits, 6 pairs -> 12 ordered pairs (both directions) x 5 estimators.
+        // Clumping reference: LAVA's g1000_test (as --lava_ref in conf/test.config).
+
+        when {
+            params {
+                outdir       = "$outputDir"
+                methods      = 'ldsc,mr'
+                mr_clump_ref = 'https://raw.githubusercontent.com/josefin-werme/LAVA/e729a245f7b6923967a96804fbf5246eadf2d6c6/vignettes/data/g1000_test'
+            }
+        }
+
+        then {
+            def read = { String f ->
+                def lines  = new File(f).readLines()
+                def header = lines[0].split('\t', -1) as List
+                lines.drop(1).collect { line -> [header, line.split('\t', -1) as List].transpose().collectEntries() }
+            }
+            def mr = read("$outputDir/mr/gencorr_mr_results.tsv")
+            def rg = read("$outputDir/gencorr_results.tsv")
+            def ordered = mr.collect { r -> "${r.exposure}>${r.outcome}" }.toSet()
+            // estimates to 3 decimals: robust to last-digit noise across platforms
+            def summary = mr.collect { r ->
+                def est = r.estimate == 'NA' ? 'NA' : String.format('%.3f', r.estimate as double)
+                "${r.exposure}|${r.outcome}|${r.estimator}|${r.status}|${r.n_snps}|${est}"
+            }
+            assert workflow.success
+            assertAll(
+                { assert ordered.size() == 12 },
+                { assert mr.size() == 60 },
+                // rheuma has 2 usable instruments in depression: IVW only
+                { assert mr.findAll { r -> r.status != 'ok' }.every { r -> r.exposure == 'rheuma' && r.outcome == 'depression' && r.status == 'too_few_instruments' } },
+                { assert mr.count { r -> r.status == 'too_few_instruments' } == 4 },
+                // LDSC ran, so every row reports the pair's sampling correlation
+                { assert mr.every { r -> r.extra.contains('"ldsc_sampling_corr"') } },
+                { assert mr.findAll { r -> r.status == 'ok' }.every { r -> r.extra.contains('"q_fdr"') } },
+                // the rg table is unchanged: LDSC only, no MR rows
+                { assert rg.collect { r -> r.method }.unique() == ['ldsc'] && rg.size() == 6 },
+                { assert new File("$outputDir/mr/instruments").listFiles().size() == 4 },
+                { assert new File("$outputDir/mr/clumping/bmi.clumped").exists() },
+                { assert snapshot(
+                    // tool versions from the "versions" topic (nf-core template)
+                    removeNextflowVersion("$outputDir/pipeline_info/gencorr_software_versions.yml"),
+                    summary
+                ).match() }
+            )
+        }
+    }
+
+    test("mixed ancestry, --mr_direction forward, MR only") {
+        // bmi, depression: EUR; neuro, rheuma: EAS (the EAS reference is the EUR
+        // test file as a stand-in). Same-ancestry pairs are analysed in the
+        // order given; the 4 cross-ancestry pairs get one status row each.
+
+        when {
+            params {
+                outdir           = "$outputDir"
+                input            = "${projectDir}/tests/data/samplesheet_ancestry.csv"
+                methods          = 'mr'
+                mr_direction     = 'forward'
+                mr_estimators    = 'ivw,weighted_median'
+                mr_clump_ref     = 'https://raw.githubusercontent.com/josefin-werme/LAVA/e729a245f7b6923967a96804fbf5246eadf2d6c6/vignettes/data/g1000_test'
+                mr_clump_ref_eas = 'https://raw.githubusercontent.com/josefin-werme/LAVA/e729a245f7b6923967a96804fbf5246eadf2d6c6/vignettes/data/g1000_test'
+            }
+        }
+
+        then {
+            def lines  = new File("$outputDir/mr/gencorr_mr_results.tsv").readLines()
+            def header = lines[0].split('\t', -1) as List
+            def rows   = lines.drop(1).collect { line -> [header, line.split('\t', -1) as List].transpose().collectEntries() }
+            def cross  = rows.findAll { r -> r.status == 'cross_ancestry' }
+            assert workflow.success
+            assertAll(
+                { assert rows.findAll { r -> r.status == 'ok' }.collect { r -> "${r.exposure}>${r.outcome}|${r.estimator}" }.toSet() ==
+                         ['bmi>depression|ivw', 'bmi>depression|weighted_median',
+                          'neuro>rheuma|ivw', 'neuro>rheuma|weighted_median'] as Set },
+                { assert rows.findAll { r -> r.status == 'ok' && r.exposure == 'neuro' }.every { r -> r.extra.contains('"ancestry":"EAS"') } },
+                { assert cross.size() == 4 && cross.every { r -> r.estimator == 'NA' } },
+                { assert cross.collect { r -> "${r.exposure}>${r.outcome}" }.toSet() ==
+                         ['bmi>neuro', 'bmi>rheuma', 'neuro>depression', 'depression>rheuma'] as Set },
+                // only MR was requested: no rg table
+                { assert !new File("$outputDir/gencorr_results.tsv").exists() }
+            )
+        }
+    }
+
+    test("-profile test --methods mr -stub") {
+
+        options "-stub"
+
+        when {
+            params {
+                outdir       = "$outputDir"
+                methods      = 'mr'
+                mr_clump_ref = 'https://raw.githubusercontent.com/josefin-werme/LAVA/e729a245f7b6923967a96804fbf5246eadf2d6c6/vignettes/data/g1000_test'
+            }
+        }
+
+        then {
+            def tasks = workflow.trace.succeeded().collect { t -> t.name }
+            assertAll(
+                { assert workflow.success },
+                { assert tasks.count { n -> n.contains(':MR_CLUMP ') } == 4 },
+                { assert tasks.count { n -> n.contains(':EXPORT_MR_CLUMP ') } == 4 },
+                { assert tasks.count { n -> n.contains(':EXPORT_MR ') } == 4 },
+                { assert tasks.count { n -> n.contains('MR_RUN') } == 4 },
+                { assert tasks.count { n -> n.contains('MR_SUMMARISE') } == 1 }
+            )
+        }
+    }
+}

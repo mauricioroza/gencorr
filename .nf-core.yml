@@ -16,10 +16,15 @@ lint:
     - .github/PULL_REQUEST_TEMPLATE.md
     - assets/email_template.txt
     - docs/README.md
+    - README.md
+    - .github/workflows/linting.yml # also runs on pushes to dev/master (README badge)
   nextflow_config:
     - manifest.name
     - manifest.homePage
   multiqc_config: false
+  # --release lint (PRs to master) wants nf-core/configs' pipeline/gencorr.config
+  # included; gencorr is not an nf-core pipeline, so there is no such file
+  included_configs: false
   files_exist:
     - assets/multiqc_config.yml
     - assets/email_template.html
@@ -37,16 +42,17 @@ lint:
   readme:
     - nextflow_badge
     - nfcore_template_badge
+  # its docker image ls --format string is Go template syntax, not Jinja
+  template_strings:
+    - cloud/oci/build_images.sh
 
 template:
-  org: karlssonlab
+  org: mauricioroza
   name: gencorr
-  description: Global (LDSC) and local (LAVA) genetic correlation from GWAS summary
-    statistics, with a pluggable method interface
-  author: MR, KarlssonLaboratory (ACES, Stockholm University)
-  version: 0.1.0dev
+  description: Global (LDSC) and local (LAVA) genetic correlation and Mendelian randomization from GWAS summary statistics, with a pluggable method interface
+  author: MR, Genis
+  version: 0.1.0
   force: true
-  outdir: /home/claude/work/gencorr
   skip_features:
     - igenomes
     - multiqc

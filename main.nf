@@ -1,9 +1,11 @@
 #!/usr/bin/env nextflow
 /*
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-    karlssonlab/gencorr
+    mauricioroza/gencorr
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-    Github : https://github.com/karlssonlab/gencorr
+    Global (LDSC, SumHer), local (LAVA) and cross-ancestry (Popcorn) genetic
+    correlation from GWAS summary statistics, with one harmonization step and
+    one results format shared by all methods.
 ----------------------------------------------------------------------------------------
 */
 
@@ -13,33 +15,10 @@
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 */
 
-include { GENCORR  } from './workflows/gencorr'
+include { GENCORR                 } from './workflows/gencorr'
 include { PIPELINE_INITIALISATION } from './subworkflows/local/utils_nfcore_gencorr_pipeline'
 include { PIPELINE_COMPLETION     } from './subworkflows/local/utils_nfcore_gencorr_pipeline'
-/*
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-    NAMED WORKFLOWS FOR PIPELINE
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-*/
 
-//
-// WORKFLOW: Run main analysis pipeline depending on type of input
-//
-workflow KARLSSONLAB_GENCORR {
-
-    take:
-    samplesheet // channel: samplesheet read in from --input
-
-    main:
-
-    //
-    // WORKFLOW: Run pipeline
-    //
-    GENCORR (
-        samplesheet,
-        params.outdir,
-    )
-}
 /*
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
     RUN MAIN WORKFLOW
@@ -50,7 +29,7 @@ workflow {
 
     main:
     //
-    // SUBWORKFLOW: Run initialisation tasks
+    // SUBWORKFLOW: Validate params, read samplesheet, build trait pairs
     //
     PIPELINE_INITIALISATION (
         params.version,
@@ -65,11 +44,16 @@ workflow {
     )
 
     //
-    // WORKFLOW: Run main workflow
+    // WORKFLOW: Run main workflow. Called directly, without the nf-core
+    // template's named wrapper workflow, so process names stay short in the
+    // console (GENCORR:METHOD_LDSC:LDSC_RG, not MAURICIOROZA_GENCORR:GENCORR:...).
     //
-    KARLSSONLAB_GENCORR (
-        PIPELINE_INITIALISATION.out.samplesheet
+    GENCORR (
+        PIPELINE_INITIALISATION.out.samplesheet,
+        PIPELINE_INITIALISATION.out.pairs,
+        params.outdir
     )
+
     //
     // SUBWORKFLOW: Run completion tasks
     //

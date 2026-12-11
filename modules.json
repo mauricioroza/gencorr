@@ -1,11 +1,10 @@
 {
-    "name": "karlssonlab/gencorr",
-    "homePage": "https://github.com/karlssonlab/gencorr",
+    "name": "mauricioroza/gencorr",
+    "homePage": "https://github.com/mauricioroza/gencorr",
     "repos": {
         "https://github.com/nf-core/modules.git": {
             "modules": {
-                "nf-core": {
-                }
+                "nf-core": {}
             },
             "subworkflows": {
                 "nf-core": {

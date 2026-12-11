@@ -1,6 +1,7 @@
 .nextflow*
 work/
-data/
+# top-level data folder only: tests/data/ holds the test profile's inputs and must be committed
+/data/
 results/
 .DS_Store
 testing/
@@ -10,3 +11,16 @@ null/
 .lineage/
 .nf-test/
 .nf-test.log
+
+# Python / test artefacts
+__pycache__/
+*.pyc
+.pytest_cache/
+.nf-test/
+.nf-test.log
+
+# personal notes
+/gencorr_summary.md
+
+# Personal notes for Claude Code (machine paths, status)
+CLAUDE.local.md

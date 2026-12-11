@@ -1,0 +1,51 @@
+{
+    "bmi vs depression": {
+        "content": [
+            [
+                "Total Observed scale h2: 0.0122 (0.0038)",
+                "Intercept: 1.2817 (0.1348)",
+                "Total Observed scale h2: 0.0027 (0.0003)",
+                "Intercept: 1.0133 (0.0403)",
+                "Total Observed scale gencov: 0.0006 (0.0004)",
+                "Intercept: 0.0596 (0.0476)",
+                "Genetic Correlation: 0.1093 (0.069)"
+            ],
+            [
+                [
+                    "LDSC_RG",
+                    "ldsc",
+                    "3.0.1"
+                ]
+            ]
+        ],
+        "timestamp": "2026-11-16T10:01:25.830832728",
+        "meta": {
+            "nf-test": "0.9.5",
+            "nextflow": "26.10.5"
+        }
+    },
+    "stub": {
+        "content": [
+            [
+                [
+                    {
+                        "id": "bmi__b1"
+                    },
+                    "bmi__b1.rg.log:md5,4c39b4d88e5e66958f251e012d2015ec"
+                ]
+            ],
+            [
+                [
+                    "LDSC_RG",
+                    "ldsc",
+                    "3.0.1"
+                ]
+            ]
+        ],
+        "timestamp": "2026-11-16T10:01:34.73897435",
+        "meta": {
+            "nf-test": "0.9.5",
+            "nextflow": "26.10.5"
+        }
+    }
+}

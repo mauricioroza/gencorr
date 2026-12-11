@@ -1,0 +1,147 @@
+// Module test: MR_RUN
+// Setup: HARMONIZE_SUMSTATS -> EXPORT_SUMSTATS(mr, --snp-list bmi instruments)
+// on three LAVA vignette traits; instruments: tests/data/mr/bmi.clumped
+// (MR_CLUMP output, see tests/data/mr/README.md). Exposure bmi, outcomes neuro
+// (continuous) and depression (binary). The bootstrap estimators are seeded per
+// pair, so all numbers are deterministic; the snapshot rounds them to 4 decimals.
+// Numbers are checked against MendelianRandomization itself in
+// tests/python/test_mr_oracle.py.
+nextflow_process {
+
+    name "Test Process MR_RUN"
+    script "../main.nf"
+    process "MR_RUN"
+    config "./nextflow.config"
+
+    tag "modules"
+    tag "modules_local"
+    tag "mr"
+    tag "mr/run"
+    tag "harmonize_sumstats"
+    tag "export_sumstats"
+
+    setup {
+        run("HARMONIZE_SUMSTATS") {
+            script "../../../harmonize_sumstats/main.nf"
+            process {
+                """
+                input[0] = Channel.of(
+                    [ [ id:'bmi' ], file("\${params.lava_test_data}/bmi.sumstats.txt", checkIfExists: true), [], [] ],
+                    [ [ id:'neuro' ], file("\${params.lava_test_data}/neuro.sumstats.txt", checkIfExists: true), [], [] ],
+                    [ [ id:'depression', n_cases:170756, n_controls:329443 ],
+                      file("\${params.lava_test_data}/depression.sumstats.txt", checkIfExists: true), [], [] ]
+                )
+                """
+            }
+        }
+        run("EXPORT_SUMSTATS") {
+            script "../../../export_sumstats/main.nf"
+            process {
+                """
+                input[0] = HARMONIZE_SUMSTATS.out.sumstats
+                input[1] = 'mr'
+                input[2] = file("${baseDir}/tests/data/mr/bmi.instruments.snplist", checkIfExists: true)
+                """
+            }
+        }
+    }
+
+    test("bmi -> neuro, depression") {
+
+        when {
+            params { outdir = "$outputDir" }
+            process {
+                """
+                input[0] = EXPORT_SUMSTATS.out.sumstats
+                    .toSortedList { a, b -> a[0].id <=> b[0].id }       // bmi, depression, neuro
+                    .map { items ->
+                        def clumped = file("${baseDir}/tests/data/mr/bmi.clumped", checkIfExists: true)
+                        [ items[0][0] + [ ancestry: 'EUR' ], items[0][1], clumped, [],
+                          [ items[2][0], items[1][0] ], [ items[2][1], items[1][1] ] ]
+                    }
+                """
+            }
+        }
+
+        then {
+            def lines  = path(process.out.results[0][1]).readLines()
+            def header = lines[0].split('\t', -1) as List
+            def rows   = lines.drop(1).collect { line -> [header, line.split('\t', -1) as List].transpose().collectEntries() }
+            def fmt    = { v -> v == 'NA' ? 'NA' : String.format('%.4f', v as double) }
+            def summary = rows.collect { r -> "${r.outcome}|${r.estimator}|${r.status}|${r.n_snps}|${fmt(r.estimate)}|${fmt(r.se)}|${fmt(r.p)}" }
+            def inst   = path(process.out.instruments[0][1]).readLines()
+            assertAll(
+                { assert process.success },
+                { assert rows.size() == 10 },
+                { assert rows.every { r -> r.status == 'ok' } },
+                { assert rows.findAll { r -> r.outcome == 'depression' }.every { r -> r.extra.contains('"outcome_scale":"log_odds"') } },
+                // bmi has no EAF: its 2 palindromic instruments are dropped
+                { assert rows.every { r -> r.extra.contains('"n_palindromic_dropped":2') } },
+                // header + bmi instruments found in neuro (19) and depression (17)
+                { assert inst.size() == 1 + 19 + 17 },
+                { assert snapshot(summary, process.out.versions_r, process.out.versions_mendelianrandomization).match() }
+            )
+        }
+    }
+
+    // samplesheet effect_scale sets the unit labels: depression analysed with a linear
+    // model (as Neale UKB binary traits) -> beta; bmi declared log_odds -> log_odds
+    test("bmi -> neuro, depression - effect_scale from the samplesheet") {
+
+        when {
+            params { outdir = "$outputDir" }
+            process {
+                """
+                input[0] = EXPORT_SUMSTATS.out.sumstats
+                    .toSortedList { a, b -> a[0].id <=> b[0].id }       // bmi, depression, neuro
+                    .map { items ->
+                        def clumped = file("${baseDir}/tests/data/mr/bmi.clumped", checkIfExists: true)
+                        [ items[0][0] + [ ancestry: 'EUR', effect_scale: 'log_odds' ], items[0][1], clumped, [],
+                          [ items[2][0], items[1][0] + [ effect_scale: 'linear' ] ], [ items[2][1], items[1][1] ] ]
+                    }
+                """
+            }
+        }
+
+        then {
+            def lines  = path(process.out.results[0][1]).readLines()
+            def header = lines[0].split('\t', -1) as List
+            def rows   = lines.drop(1).collect { line -> [header, line.split('\t', -1) as List].transpose().collectEntries() }
+            assertAll(
+                { assert process.success },
+                { assert rows.size() == 10 },
+                { assert rows.every { r -> r.extra.contains('"exposure_scale":"log_odds"') } },
+                { assert rows.every { r -> r.extra.contains('"outcome_scale":"beta"') } },
+                // depression is still binary (case counts): Steiger r2 flagged as approximate
+                { assert rows.findAll { r -> r.outcome == 'depression' }.every { r -> r.extra.contains('"steiger_binary_approx":true') } }
+            )
+        }
+    }
+
+    test("stub") {
+
+        options "-stub"
+
+        when {
+            params { outdir = "$outputDir" }
+            process {
+                """
+                input[0] = EXPORT_SUMSTATS.out.sumstats
+                    .toSortedList { a, b -> a[0].id <=> b[0].id }
+                    .map { items ->
+                        def clumped = file("${baseDir}/tests/data/mr/bmi.clumped", checkIfExists: true)
+                        [ items[0][0], items[0][1], clumped, [], [ items[2][0] ], [ items[2][1] ] ]
+                    }
+                """
+            }
+        }
+
+        then {
+            assertAll(
+                { assert process.success },
+                { assert path(process.out.instruments[0][1]).text.contains('--seed 20201231') },
+                { assert snapshot(process.out.results, process.out.versions_mendelianrandomization).match() }
+            )
+        }
+    }
+}
