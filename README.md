@@ -92,26 +92,28 @@ MendelianRandomization on any set of traits and returns tidy results tables.
 **1. Requirements:** [Nextflow](https://www.nextflow.io/) ≥ 25.10.4 and Docker,
 Apptainer or Singularity.
 
-**2. Build the helper image once.** LAVA's licence (_All rights reserved_) does
-not allow a public image, so `ghcr.io/mauricioroza/gencorr-tools:0.1.0` is not
-published: build it locally from
-[containers/gencorr-tools](containers/gencorr-tools/Dockerfile) under that name:
+**2. For LAVA, build its image once.** LAVA's licence (_All rights reserved_)
+does not allow a public image, so `ghcr.io/mauricioroza/gencorr-lava:0.1.5-e729a24`
+is not published: build it locally from
+[containers/gencorr-lava](containers/gencorr-lava/Dockerfile) under that name
+(only needed with `--methods lava`, which is in the default):
 
 ```bash
-docker build -t ghcr.io/mauricioroza/gencorr-tools:0.1.0 containers/gencorr-tools
+docker build -t ghcr.io/mauricioroza/gencorr-lava:0.1.5-e729a24 containers/gencorr-lava
 ```
 
-The LDSC, SumHer, Popcorn and Mendelian randomization images
+All other images are published on ghcr.io and pulled automatically: the helper
+scripts' runtime `ghcr.io/mauricioroza/gencorr-tools:1.0.0` (Python, MIT) and the
+LDSC, SumHer, Popcorn and Mendelian randomization images
 (`ghcr.io/mauricioroza/gencorr-ldsc:3.0.1-128f996`,
 `ghcr.io/mauricioroza/gencorr-ldak:6.1`,
 `ghcr.io/mauricioroza/gencorr-popcorn:1.0.0-20a29e8`,
-`ghcr.io/mauricioroza/gencorr-mr:0.10.0-1.90b6.21`, all GPL) are
-published on ghcr.io and pulled automatically; their recipes are in
-[containers/](containers/). If a pull fails (`denied` / `unauthorized`),
+`ghcr.io/mauricioroza/gencorr-mr:0.10.0-1.90b6.21`, all GPL). Their recipes are
+in [containers/](containers/). If a pull fails (`denied` / `unauthorized`),
 build all of them locally under the same names:
 
 ```bash
-for d in ldsc:3.0.1-128f996 ldak:6.1 popcorn:1.0.0-20a29e8 mr:0.10.0-1.90b6.21 tools:0.1.0; do
+for d in tools:1.0.0 ldsc:3.0.1-128f996 ldak:6.1 popcorn:1.0.0-20a29e8 mr:0.10.0-1.90b6.21 lava:0.1.5-e729a24; do
   docker build -t ghcr.io/mauricioroza/gencorr-$d containers/gencorr-${d%%:*}
 done
 ```

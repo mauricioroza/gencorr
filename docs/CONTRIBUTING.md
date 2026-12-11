@@ -166,4 +166,5 @@ If you update images or graphics, follow the nf-core [style guidelines](https://
 - **Pin versions in both places**: a tool version changed in a container must
   be changed in the module's `environment.yml` too, and vice versa.
 - **Private image**: LAVA's licence is "All rights reserved"; do not publish
-  `gencorr-tools` images or copy LAVA code into this repository.
+  `gencorr-lava` images, add LAVA to another image (such as the public
+  `gencorr-tools`), or copy LAVA code into this repository.

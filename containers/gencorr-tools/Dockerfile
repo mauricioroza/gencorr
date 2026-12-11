@@ -1,51 +1,39 @@
 # =============================================================================
-# gencorr-tools: the helper scripts' runtime and LAVA. LDSC (containers/gencorr-ldsc),
-# LDAK (SumHer) and
-# Popcorn have their own images (containers/gencorr-ldak, gencorr-popcorn).
-#
-#   * Python 3 + pandas/numpy/scipy  -> bin/*.py helper scripts
-#   * R + LAVA (pinned commit)       -> bin/run_lava.R
-#
-# Every version is pinned so an image built today and in two years contains the
-# same software:
-#   - rocker/r-ver:4.4.2 pins R and points CRAN at a dated Posit Package Manager
-#     snapshot, so data.table / matrixsampling / cpp11 versions are frozen.
-#   - LAVA is installed from an exact Git commit (it is not on CRAN/conda).
-#   - Python packages are pinned with ==. Python itself is Ubuntu 24.04's
-#     python3 (3.12.3); the modules' environment.yml files pin the same
-#     python=3.12.3 so conda and container runs report identical versions.
+# gencorr-tools: runtime of the Python helper scripts in bin/ (harmonize,
+# GWAS Catalog fetch, export, the *_summarise parsers, merge). Public image.
 #
 # Build and push (from the repository root):
-#   docker build -t ghcr.io/mauricioroza/gencorr-tools:0.1.0 containers/gencorr-tools
-#   docker push ghcr.io/mauricioroza/gencorr-tools:0.1.0
-# Apptainer on a cluster without Docker:
-#   apptainer build gencorr-tools_0.1.0.sif docker://ghcr.io/mauricioroza/gencorr-tools:0.1.0
+#   docker build -t ghcr.io/mauricioroza/gencorr-tools:1.0.0 containers/gencorr-tools
+#   docker push ghcr.io/mauricioroza/gencorr-tools:1.0.0
+# Apptainer on a cluster:
+#   apptainer build gencorr-tools_1.0.0.sif docker://ghcr.io/mauricioroza/gencorr-tools:1.0.0
 #
-# LICENCE NOTE: LAVA's DESCRIPTION says "All rights reserved". Keep this image
-# private (or ask the LAVA authors) until redistribution is clarified.
+# The tools each method runs have their own images (containers/gencorr-ldsc,
+# -ldak, -popcorn, -mr, and -lava, which is built locally only: LAVA's licence).
+# Until 1.0.0 this image also contained R + LAVA (tag 0.1.0, never published).
+#
+# Every version is pinned, including the packages pandas pulls in, so the
+# environment is the same as in gencorr-tools:0.1.0 (Python 3.12.3, pandas
+# 2.2.3, numpy 2.2.2, scipy 1.15.1). The modules' environment.yml files pin the
+# same python=3.12.3, so conda and container runs report identical versions.
 # =============================================================================
-FROM rocker/r-ver:4.4.2
+FROM python:3.12.3-slim-bookworm
 
 LABEL org.opencontainers.image.title="gencorr-tools" \
-      org.opencontainers.image.description="Python + R/LAVA runtime for the mauricioroza/gencorr pipeline" \
-      org.opencontainers.image.source="https://github.com/mauricioroza/gencorr"
-
-ARG LAVA_COMMIT=e729a245f7b6923967a96804fbf5246eadf2d6c6
+      org.opencontainers.image.description="Python runtime of the mauricioroza/gencorr helper scripts" \
+      org.opencontainers.image.source="https://github.com/mauricioroza/gencorr" \
+      org.opencontainers.image.licenses="MIT"
 
 # procps: Nextflow needs `ps` for task metrics
 RUN apt-get update \
- && apt-get install -y --no-install-recommends python3 python3-pip procps git \
+ && apt-get install -y --no-install-recommends procps \
  && rm -rf /var/lib/apt/lists/*
 
-RUN pip3 install --no-cache-dir --break-system-packages \
-        pandas==2.2.3 numpy==2.2.2 scipy==1.15.1
-
-# CRAN packages come from the snapshot rocker configured for R 4.4.2
-RUN Rscript -e 'install.packages(c("data.table", "matrixsampling", "cpp11", "remotes"))' \
- && Rscript -e 'remotes::install_github("josefin-werme/LAVA", ref = Sys.getenv("LAVA_COMMIT"), upgrade = "never", dependencies = FALSE)' \
- && Rscript -e 'stopifnot(packageVersion("LAVA") == "0.1.5"); library(LAVA)'
+RUN pip install --no-cache-dir \
+        pandas==2.2.3 numpy==2.2.2 scipy==1.15.1 \
+        python-dateutil==4.0.0 pytz==2026.6 tzdata==2026.6 \
+ && python -c 'import pandas, numpy, scipy'
 
 # Record exact versions inside the image
-RUN { python3 -c 'import pandas, numpy, scipy; print("pandas", pandas.__version__); print("numpy", numpy.__version__); print("scipy", scipy.__version__)'; \
-      Rscript -e 'for (p in c("LAVA","data.table","matrixsampling")) cat(p, as.character(packageVersion(p)), "\n")'; \
-      echo "LAVA_commit ${LAVA_COMMIT}"; } > /opt/gencorr-tools.versions
+RUN python -c 'import platform, pandas, numpy, scipy; print("python", platform.python_version()); print("pandas", pandas.__version__); print("numpy", numpy.__version__); print("scipy", scipy.__version__)' \
+      > /opt/gencorr-tools.versions

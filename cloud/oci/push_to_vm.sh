@@ -6,7 +6,7 @@
 #
 # Only files git knows about are copied (no results, biga_* folders or work/).
 # The images are built on the VM from containers/*/Dockerfile, so the private
-# gencorr-tools image (LAVA licence) never goes through a registry.
+# gencorr-lava image (LAVA licence) never goes through a registry.
 # =============================================================================
 set -euo pipefail
 

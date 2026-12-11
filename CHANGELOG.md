@@ -51,6 +51,7 @@ Fixed sections below describe changes made during development, before this relea
 - docs/usage.md: the cluster section is a generic SLURM example.
 - Local modules follow the nf-core module specification: `task.ext.args` in every module, a `versions_<tool>` topic output for every tool used, `meta.yml` in the current nf-core format, test tags for modules run in `setup`. `nf-core modules lint` and `nf-core pipelines lint` report no failures.
 - The pipeline test snapshots `pipeline_info/gencorr_software_versions.yml`.
+- Images: LAVA moved out of the helper image into its own image `gencorr-lava:0.1.5-e729a24` (R 4.4.2 + LAVA `e729a24`), used only by `LAVA_RUN` and built locally (LAVA's licence is "All rights reserved"). The helper scripts' image `gencorr-tools:1.0.0` (Python 3.12.3, pandas 2.2.3, numpy 2.2.2, scipy 1.15.1, every dependency pinned; was `0.1.0` with R + LAVA, never published) is public, so runs without LAVA need no local build.
 - Module conda environments pin `python=3.12.3`, the Python the `gencorr-tools` image ships (was 3.12.8), so conda and container runs report the same versions.
 
 ### Fixed

@@ -13,7 +13,7 @@
 #     bioconda that modules/local/mr/*/environment.yml pins).
 #
 # Licences: MendelianRandomization GPL-2 | GPL-3, PLINK 1.9 GPL-3, R GPL-2 | GPL-3.
-# Unlike gencorr-tools (LAVA), this image can be public.
+# Unlike gencorr-lava (LAVA), this image can be public.
 #
 # Build and push (from the repository root):
 #   docker build -t ghcr.io/mauricioroza/gencorr-mr:0.10.0-1.90b6.21 containers/gencorr-mr

@@ -18,7 +18,7 @@ process HARMONIZE_SUMSTATS {
     label 'process_low'
 
     conda "${moduleDir}/environment.yml"
-    container "ghcr.io/mauricioroza/gencorr-tools:0.1.0"
+    container "ghcr.io/mauricioroza/gencorr-tools:1.0.0"
 
     input:
     // sumstats is staged in its own folder: an input already named <id>.harmonized.tsv.gz

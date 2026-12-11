@@ -19,7 +19,7 @@ process GWASCATALOG_FETCH {
     label 'process_long'   // large files can take hours from the EBI FTP
 
     conda "${moduleDir}/environment.yml"
-    container "ghcr.io/mauricioroza/gencorr-tools:0.1.0"
+    container "ghcr.io/mauricioroza/gencorr-tools:1.0.0"
 
     input:
     val meta

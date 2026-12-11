@@ -107,7 +107,9 @@ mention it only as a comparison reference.
 ## Rules
 
 - Never commit user data: `biga_*` dirs, `results*`, `*.tar`, `test_out/`, `work/`, `.nextflow.log*`.
-- LAVA is "All rights reserved": the image `ghcr.io/mauricioroza/gencorr-tools:0.1.0` must stay private.
+- LAVA is "All rights reserved" (repo, paper and lab page checked 2026-12-11: no licence): the image
+  `ghcr.io/mauricioroza/gencorr-lava:0.1.5-e729a24` (LAVA_RUN only) must never be pushed; never add LAVA
+  to another image. `gencorr-tools:1.0.0` (Python helpers only, since 2026-12-11) is public.
 - Commits authored as `Mauricio Roza <113365401+mauricioroza@users.noreply.github.com>`.
 
 ## Status (as of 2026-11-08)
@@ -157,7 +159,9 @@ mention it only as a comparison reference.
   nf-core utils subworkflows have updates; template TODOs; manifest.diagram; ro-crate.
 - Images on ghcr.io (2026-11-09): gencorr-ldak:6.1 (47 MB compressed) and gencorr-popcorn:1.0.0-20a29e8
   (225 MB); both public since 2026-12-08 (GPL-3.0; gencorr-mr too).
-  gencorr-tools:0.1.0 is NOT on ghcr.io (only local) and must stay private when pushed (LAVA).
+  Since 2026-12-11 LAVA is in its own image gencorr-lava:0.1.5-e729a24 (never pushed; installed from the
+  commit's archive, not install_github, which hits the anonymous GitHub API limit) and gencorr-tools:1.0.0
+  is Python only (python:3.12.3-slim, all deps pinned, same versions as the old 0.1.0) and public.
   Pushing needs `gh auth refresh -s write:packages` + `gh auth token | docker login ghcr.io -u mauricioroza
 --password-stdin`, run by the user in the Ubuntu terminal (not sudo, not PowerShell).
 - Branch `ldsc-py3` (2026-11-16): LDSC 1.0.1 removed; the CBIIT Python 3 port (Python 3.13, numpy 2.4.3,
@@ -192,7 +196,8 @@ mention it only as a comparison reference.
 1. First real genome-wide pair (e.g. MDD × another trait). Expect ~1.5–3.5 CPU-hours per pair for LAVA.
    Remote compute is still to be found (Pelle/UPPMAX was the user's old SU job: no longer available;
    docs/usage.md §5 is a generic SLURM example).
-2. CI workflow: build/push private gencorr-tools image to ghcr.io and run nf-test in it.
+2. Ask the LAVA authors (contact: Christiaan de Leeuw, per the lab's LAVA page) for an open licence, so
+   gencorr-lava could be public (and the nf-core "download" CI test could pass).
 3. `lava/gencorr.lava_native.tsv` output in LAVA/BigaGWAS column layout.
 4. Option to skip FRQ in LDSC munge; LAVA 0.1.0 container variant (exact BigaGWAS reproduction).
 5. Another method (HDL or HDL-L) via docs/extending.md.

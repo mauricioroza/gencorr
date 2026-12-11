@@ -19,7 +19,7 @@ process LAVA_RUN {
     label 'process_long'
 
     conda "${moduleDir}/environment.yml"
-    container "ghcr.io/mauricioroza/gencorr-tools:0.1.0"
+    container "ghcr.io/mauricioroza/gencorr-lava:0.1.5-e729a24"
 
     input:
     tuple val(meta), path(sumstats, stageAs: 'sumstats/*'), path(loci)

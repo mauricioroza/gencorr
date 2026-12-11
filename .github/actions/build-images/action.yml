@@ -1,9 +1,10 @@
 name: "Build gencorr images"
 description: >
   Builds the images in containers/ with the GitHub Actions cache. The images are
-  never pushed: gencorr-tools contains LAVA ("All rights reserved"), so it must not
-  go through a registry. Each image is tagged with the name its Dockerfile gives in
-  its `docker build -t` comment, which is the name the modules use.
+  never pushed from CI: gencorr-lava contains LAVA ("All rights reserved"), so it
+  must not go through a registry, and the public images are pushed by hand. Each
+  image is tagged with the name its Dockerfile gives in its `docker build -t`
+  comment, which is the name the modules use.
 inputs:
   mode:
     description: "'cache' fills the cache only; 'load' also loads the images into the local Docker"

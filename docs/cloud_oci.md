@@ -43,7 +43,7 @@ One VM runs everything: Nextflow with the local executor, every task in Docker.
 | **Oracle Linux 9** instead of Ubuntu                            | Ubuntu 24.04 offered no usable shape on the new account; Oracle Linux (OCI's own image) did. The scripts support both (`apt` or `dnf`); the login user is `opc` instead of `ubuntu`.                                                                                                                             |
 | **Boot volume enlarged to 200 GB**, no separate block volume    | Attaching a block volume was not available on the trial account at first. A 200 GB boot volume holds images (~4 GB), references (~4 GB unpacked) and work files, and stays inside OCI's Always Free 200 GB of storage. Kept that way when volumes became available ([why](#5-disk-space-boot-volume-to-200-gb)). |
 | **Everything under `/data`**                                    | One place for references, images, work dir and results; easy to check space (`df -h /data`) and to move onto a separate volume later.                                                                                                                                                                            |
-| **Images built on the VM** from `containers/`                   | `gencorr-tools` contains LAVA ("All rights reserved") and must stay private: building on the VM means it never goes through a registry, and the VM needs no GitHub token. The Dockerfiles pin every version, so the build matches the local images.                                                              |
+| **Images built on the VM** from `containers/`                   | `gencorr-lava` contains LAVA ("All rights reserved") and must stay private: building on the VM means it never goes through a registry, and the VM needs no GitHub token. The Dockerfiles pin every version, so the build matches the local images.                                                               |
 | **Code copied with rsync of git-tracked files**                 | Copying avoids putting credentials on the VM and runs exactly the local working tree, uncommitted changes included. Only tracked (and non-ignored) files go, so user data (`biga_*`, `results*`, `work/`) never leaves the laptop.                                                                               |
 | **Nextflow 26.10.5 pinned**                                     | Same version as the development machine, where the test suite passes. Ignore the "newer version available" notice.                                                                                                                                                                                               |
 | **One thread per task** (`OMP_NUM_THREADS=1`, data.table, BLAS) | Nextflow already runs one task per CPU; without the limit, R's data.table and BLAS start threads for every core in every task and overload the machine. Results do not change (LAVA seeds are per locus).                                                                                                        |
@@ -184,7 +184,9 @@ cloud/oci/push_to_vm.sh opc@<public-ip>
 
    | Image                                                             | Size    |
    | ----------------------------------------------------------------- | ------- |
-   | `gencorr-tools:0.1.0` (Python helpers, R + LAVA)                  | 1.96 GB |
+   | `gencorr-lava:0.1.5-e729a24` (R + LAVA)                           | 1.38 GB |
+   | `gencorr-mr:0.10.0-1.90b6.21` (R + MendelianRandomization, PLINK) | 1.65 GB |
+   | `gencorr-tools:1.0.0` (Python helpers)                            | 620 MB  |
    | `gencorr-popcorn:1.0.0-20a29e8`                                   | 918 MB  |
    | `gencorr-ldsc:3.0.1-128f996` (runs upstream tests while building) | 786 MB  |
    | `gencorr-ldak:6.1`                                                | 192 MB  |

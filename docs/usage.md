@@ -502,10 +502,11 @@ Many clusters have a ready-made institutional profile in
 loaded automatically from `--custom_config_base`); check that it matches your
 system before relying on it.
 
-The `gencorr-tools` image is not published (LAVA's licence): on a cluster
+The `gencorr-lava` image is not published (LAVA's licence): on a cluster
 without Docker, build it elsewhere and convert it once,
-`apptainer build gencorr-tools_0.1.0.sif docker-daemon://ghcr.io/mauricioroza/gencorr-tools:0.1.0`,
-or build it with Apptainer from the Dockerfile's steps. Compute nodes need
+`apptainer build gencorr-lava_0.1.5-e729a24.sif docker-daemon://ghcr.io/mauricioroza/gencorr-lava:0.1.5-e729a24`,
+or build it with Apptainer from the Dockerfile's steps. All other images are
+pulled from ghcr.io. Compute nodes need
 network access for GWAS Catalog accessions and the default `--lava_loci` URL
 (or give local copies).
 

@@ -78,8 +78,8 @@ to hang. Check the speed first, e.g.
 Oracle tests need `ldsc.py`/`munge_sumstats.py` and R with LAVA on `PATH`, and
 are skipped otherwise. The LDSC image contains pytest, so the LDSC oracle tests
 run inside it ([ldsc.md](ldsc.md#tests-inside-the-image)). **The
-`gencorr-tools` image does not contain pytest** yet, so the LAVA oracle tests
-need it added to `containers/gencorr-tools/Dockerfile` at the next image
+`gencorr-lava` image does not contain pytest** yet, so the LAVA oracle tests
+need it added to `containers/gencorr-lava/Dockerfile` at the next image
 version, or a machine with LAVA installed.
 
 ## Status of the test suite

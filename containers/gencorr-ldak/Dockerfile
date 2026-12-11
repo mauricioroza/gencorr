@@ -2,7 +2,7 @@
 # gencorr-ldak: LDAK 6 for the SumHer method (ldak6 --sum-cors).
 #
 # LDAK is GPL-3.0 (https://github.com/dougspeed/LDAK/blob/main/LICENCE.txt), so
-# this image may be published (unlike gencorr-tools, which contains LAVA).
+# this image may be published (unlike gencorr-lava, which contains LAVA).
 # The version is pinned to the same package as the module's environment.yml
 # (genomedk::ldak6=6.1), so conda and container runs use the same binary.
 #

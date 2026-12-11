@@ -11,7 +11,7 @@ process POPCORN_SUMMARISE {
     label 'process_single'
 
     conda "${moduleDir}/environment.yml"
-    container "ghcr.io/mauricioroza/gencorr-tools:0.1.0"
+    container "ghcr.io/mauricioroza/gencorr-tools:1.0.0"
 
     input:
     path results, stageAs: 'results/*'
