@@ -49,7 +49,7 @@ lint:
 template:
   org: mauricioroza
   name: gencorr
-  description: Global (LDSC) and local (LAVA) genetic correlation from GWAS summary statistics, with a pluggable method interface
+  description: Global (LDSC) and local (LAVA) genetic correlation and Mendelian randomization from GWAS summary statistics, with a pluggable method interface
   author: MR, Genis
   version: 0.1.0
   force: true

@@ -7,17 +7,17 @@ short, readable scripts.
 
 ## Test layers
 
-| layer                | command                                                                | what it proves                                                                                                                                                                                                                                                                                                                                               | runtime |
-| -------------------- | ---------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------- |
-| unit (Python)        | `pytest tests/python -k "not oracle"`                                  | harmonizer rules (column detection, Z derivation, filters, N fallback, rsID mapping, byte-identical reruns); GWAS Catalog lookup and metadata; LDSC, SumHer and Popcorn output parsing matches the numbers in real tool output; schema checks; comparison tool                                                                                               | 20 s    |
-| **LDSC oracle**      | `pytest tests/python/test_ldsc_oracle.py`                              | raw file → `munge_sumstats.py` → `ldsc --rg` (what you do by hand) gives **identical** rg/se/z/p/intercepts to the pipeline route; batching pairs into one `--rg` call changes nothing                                                                                                                                                                       | 2 min   |
-| **LAVA oracle**      | `pytest tests/python/test_lava_oracle.py`                              | `bin/run_lava.R` gives **identical** rho, CIs, p and local h2 to LAVA called as in its vignette (`tests/oracle/lava_native.R`); splitting loci into chunks changes nothing; harmonized input vs LAVA reading raw files: same SNPs/statuses, rg within 1e-4 (explained below)                                                                                 | 15 min  |
-| **MR oracle**        | `pytest tests/python/test_mr_oracle.py` (in the `gencorr-mr` image)    | `bin/run_mr.R` gives **identical** estimates, SEs, CIs, p, Egger intercept and Q to MendelianRandomization called directly (`tests/oracle/mr_native.R`); allele alignment equals an independent Python implementation; Steiger equals scipy; results do not depend on which other outcomes are analysed; instruments are pairwise independent (plink `--r2`) | 1 min   |
-| module (nf-test)     | `nf-test test --tag modules_local`                                     | each of the 14 local modules on its own, with small real inputs: output layout, the numbers the tool reports (LDSC summary lines; LAVA status, n SNPs, K and rho per locus), error paths (duplicated estimates rejected), and the `stub:` block                                                                                                              | 10 min  |
-| function (nf-test)   | `nf-test test subworkflows/local/utils_nfcore_gencorr_pipeline/tests/` | pair construction for all/target/pairs modes, samplesheet checks (e.g. `pop_prev` needs a sample prevalence), per-ancestry references, Popcorn score-file sources, error cases                                                                                                                                                                               | 40 s    |
-| pipeline (nf-test)   | `nf-test test tests/default.nf.test --profile +apptainer`              | full test profile succeeds; row counts; snapshot of every (method, pair, locus, status, rg to 3 decimals) and of the software versions; `-stub` wiring; mixed-ancestry routing (same-ancestry pairs estimated, cross-ancestry pairs `cross_ancestry`, joint LAVA groups per ancestry); target + joint mode                                                   | 20 min  |
-| command-line options | `GENCORR_NEXTFLOW_TESTS=1 pytest tests/python/test_cli_options.py`     | `--option false` / `true` typed on the command line reach the tools as false / true, under Nextflow's default syntax parser (nf-test needs `NXF_SYNTAX_PARSER=v1`, which hides this case); runs `-profile test,docker -stub` twice                                                                                                                           | 3 min   |
-| nf-core lint         | `nf-core pipelines lint` and `nf-core modules lint --all --local`      | template conformance; every module's `meta.yml` matches its channels (official schema)                                                                                                                                                                                                                                                                       | 1 min   |
+| layer                | command                                                                 | what it proves                                                                                                                                                                                                                                                                                                                                               | runtime |
+| -------------------- | ----------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------- |
+| unit (Python)        | `pytest tests/python -k "not oracle"`                                   | harmonizer rules (column detection, Z derivation, filters, N fallback, rsID mapping, byte-identical reruns); GWAS Catalog lookup and metadata; LDSC, SumHer and Popcorn output parsing matches the numbers in real tool output; schema checks; comparison tool                                                                                               | 20 s    |
+| **LDSC oracle**      | `pytest tests/python/test_ldsc_oracle.py`                               | raw file → `munge_sumstats.py` → `ldsc --rg` (what you do by hand) gives **identical** rg/se/z/p/intercepts to the pipeline route; batching pairs into one `--rg` call changes nothing                                                                                                                                                                       | 2 min   |
+| **LAVA oracle**      | `pytest tests/python/test_lava_oracle.py`                               | `bin/run_lava.R` gives **identical** rho, CIs, p and local h2 to LAVA called as in its vignette (`tests/oracle/lava_native.R`); splitting loci into chunks changes nothing; harmonized input vs LAVA reading raw files: same SNPs/statuses, rg within 1e-4 (explained below)                                                                                 | 15 min  |
+| **MR oracle**        | `pytest tests/python/test_mr_oracle.py` (in the `gencorr-mr` image)     | `bin/run_mr.R` gives **identical** estimates, SEs, CIs, p, Egger intercept and Q to MendelianRandomization called directly (`tests/oracle/mr_native.R`); allele alignment equals an independent Python implementation; Steiger equals scipy; results do not depend on which other outcomes are analysed; instruments are pairwise independent (plink `--r2`) | 1 min   |
+| module (nf-test)     | `nf-test test --tag modules_local`                                      | each of the 17 local modules on its own, with small real inputs: output layout, the numbers the tool reports (LDSC summary lines; LAVA status, n SNPs, K and rho per locus), error paths (duplicated estimates rejected), and the `stub:` block                                                                                                              | 10 min  |
+| function (nf-test)   | `nf-test test subworkflows/local/utils_nfcore_gencorr_pipeline/tests/`  | pair construction for all/target/pairs modes, samplesheet checks (e.g. `pop_prev` needs a sample prevalence), per-ancestry references, Popcorn score-file sources, error cases                                                                                                                                                                               | 40 s    |
+| pipeline (nf-test)   | `nf-test test tests/default.nf.test tests/mr.nf.test --profile +docker` | full test profile succeeds (MR in `tests/mr.nf.test`); row counts; snapshot of every (method, pair, locus, status, rg to 3 decimals) and of the software versions; `-stub` wiring; mixed-ancestry routing (same-ancestry pairs estimated, cross-ancestry pairs `cross_ancestry`, joint LAVA groups per ancestry); target + joint mode                        | 20 min  |
+| command-line options | `GENCORR_NEXTFLOW_TESTS=1 pytest tests/python/test_cli_options.py`      | `--option false` / `true` typed on the command line reach the tools as false / true, under Nextflow's default syntax parser (nf-test needs `NXF_SYNTAX_PARSER=v1`, which hides this case); runs `-profile test,docker -stub` twice                                                                                                                           | 3 min   |
+| nf-core lint         | `nf-core pipelines lint` and `nf-core modules lint --all --local`       | template conformance; every module's `meta.yml` matches its channels (official schema)                                                                                                                                                                                                                                                                       | 1 min   |
 
 ### Running the Python tests
 
@@ -82,7 +82,18 @@ run inside it ([ldsc.md](ldsc.md#tests-inside-the-image)). **The
 need it added to `containers/gencorr-tools/Dockerfile` at the next image
 version, or a machine with LAVA installed.
 
-## Status of the test suite (before v0.1.0)
+## Status of the test suite
+
+**v0.1.0, 2026-12-11:**
+
+- Python (WSL2 Ubuntu, venv as above): **191 pass, 24 skipped** (215 collected;
+  skipped = oracle tests without LDSC/LAVA/MendelianRandomization on `PATH`)
+- CI on the release candidate (GitHub Actions, Docker, images built from
+  `containers/`): nf-test module, function and pipeline tests, Python tests and
+  nf-core lint pass
+- `nf-core pipelines lint --release`: 284 passed, 0 failed
+- MR: oracle tests in the `gencorr-mr` image and the TwoSampleMR cross-check
+  ([below](#mendelian-randomization)), 2026-12-08
 
 **2026-11-26, in Docker**, Nextflow 26.10.5, nf-test 0.9.5, WSL2 Ubuntu, after
 the coverage, MHC and `samp_prev` changes:
@@ -126,7 +137,8 @@ LAVA 0.1.5 (`e729a24`) on R 4.3.3:
 - `-profile test` on 25.10 and 26.10.5: identical results at zero tolerance (66/66 rows)
 
 Not yet run: Apptainer/Singularity (`-profile test,apptainer`) and the `conda`
-profile (LDSC only), and nf-test in CI with the private image.
+profile (SumHer and MR only). Since 2026-11-17, CI runs nf-test with every image
+built from `containers/` in the GitHub Actions cache (never pushed).
 
 ## Known, explained differences
 

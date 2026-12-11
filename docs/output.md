@@ -9,7 +9,7 @@ results/
 ├── ldsc/
 │   ├── gencorr.ldsc.tsv           LDSC rows of the standard table
 │   ├── gencorr.ldsc_h2.tsv        per-trait h2 (observed + liability), intercept, ratio, lambda GC, coverage, status
-│   ├── gencorr.sample_overlap.txt sampling-correlation matrix given to LAVA
+│   ├── gencorr.sample_overlap.txt sampling-correlation matrix given to LAVA (reported in MR rows)
 │   ├── logs/                      raw LDSC logs: <id>.h2.log, <id>.h2_liab.log, <trait1>__bN.rg.log;
 │   │                              <id>.coverage.log (share of the LD score reference covered)
 │   └── munged/                    munge logs (+ .sumstats.gz with --save_intermediates)

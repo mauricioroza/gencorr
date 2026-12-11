@@ -86,9 +86,11 @@ Same `take:`/`emit:` as `METHOD_LDSC`. Reuse the pair-batching code from
 ```groovy
 def methodRegistry() {
     return [
-        ldsc:   [ scope: 'global', required_params: ['ldsc_ld'],               ancestry_params: ['ldsc_ld'],        conda_ok: true  ],
-        lava:   [ scope: 'local',  required_params: ['lava_ref', 'lava_loci'], ancestry_params: ['lava_ref'],       conda_ok: false ],
-        sumher: [ scope: 'global', required_params: ['sumher_tagfile'],        ancestry_params: ['sumher_tagfile'], conda_ok: true  ],
+        ldsc:    [ scope: 'global', required_params: ['ldsc_ld'],               ancestry_params: ['ldsc_ld'],        conda_ok: false ],
+        lava:    [ scope: 'local',  required_params: ['lava_ref', 'lava_loci'], ancestry_params: ['lava_ref'],       conda_ok: false ],
+        sumher:  [ scope: 'global', required_params: ['sumher_tagfile'],        ancestry_params: ['sumher_tagfile'], conda_ok: true  ],
+        popcorn: [ scope: 'global', required_params: [],                        ancestry_params: [],                 conda_ok: false, cross_ancestry: true ],
+        mr:      [ scope: 'global', required_params: ['mr_clump_ref'],          ancestry_params: ['mr_clump_ref'],   conda_ok: true,  results: 'mr' ],
     ]
 }
 ```

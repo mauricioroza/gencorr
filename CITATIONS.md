@@ -4,7 +4,8 @@
 
 gencorr has no DOI yet. Cite the repository and the version you ran
 (`pipeline_info/gencorr_software_versions.yml`, entry `Workflow`), e.g.
-_mauricioroza/gencorr v0.1.0, https://github.com/mauricioroza/gencorr_.
+_mauricioroza/gencorr v0.1.0, https://github.com/mauricioroza/gencorr_;
+[CITATION.cff](CITATION.cff) has the details (GitHub's _Cite this repository_).
 
 Please also cite the **methods** you ran and the **reference data** you used
 (sections below), and the nf-core and Nextflow papers.

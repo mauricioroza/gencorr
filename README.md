@@ -11,16 +11,17 @@
 [![run with docker](https://img.shields.io/badge/run%20with-docker-0db7ed?labelColor=000000&logo=docker)](https://www.docker.com/)
 [![run with apptainer](https://img.shields.io/badge/run%20with-apptainer-1d355c.svg?labelColor=000000)](https://apptainer.org/)
 
-Global and local **genetic correlation** from GWAS summary statistics: a
-reproducible Nextflow pipeline (nf-core template) that runs LDSC, SumHer, LAVA
-and Popcorn on any set of traits and returns one tidy results table.
+Global, local and cross-ancestry **genetic correlation**, and Mendelian
+randomization, from GWAS summary statistics: a reproducible Nextflow pipeline
+(nf-core template) that runs LDSC, SumHer, LAVA, Popcorn and
+MendelianRandomization on any set of traits and returns tidy results tables.
 
 ```
    __ _  ___ _ __   ___ ___  _ __ _ __
   / _` |/ _ \ '_ \ / __/ _ \| '__| '__|
  | (_| |  __/ | | | (_| (_) | |  | |
   \__, |\___|_| |_|\___\___/|_|  |_|
-  |___/   global + local genetic correlation
+  |___/   genetic correlation + Mendelian randomization
 ```
 
 |                    | method                                  | tool                                                                                                                                       | what you get                                                                                                      |
@@ -92,9 +93,9 @@ and Popcorn on any set of traits and returns one tidy results table.
 Apptainer or Singularity.
 
 **2. Build the helper image once.** LAVA's licence (_All rights reserved_) does
-not allow a public image, so `ghcr.io/mauricioroza/gencorr-tools:0.1.0` is
-private. Build it from [containers/gencorr-tools](containers/gencorr-tools/Dockerfile),
-or log in to ghcr.io with access to it:
+not allow a public image, so `ghcr.io/mauricioroza/gencorr-tools:0.1.0` is not
+published: build it locally from
+[containers/gencorr-tools](containers/gencorr-tools/Dockerfile) under that name:
 
 ```bash
 docker build -t ghcr.io/mauricioroza/gencorr-tools:0.1.0 containers/gencorr-tools
@@ -234,8 +235,9 @@ JSON `extra` column with `jsonlite::fromJSON`.
   not analysed, because no LD reference matches it
   ([details](docs/usage.md#ancestry)). For European data the LAVA authors
   recommend their UK Biobank reference over 1000 Genomes.
-- **conda:** LAVA and Popcorn have no conda package, so `-profile conda` is
-  accepted only for `--methods ldsc` and/or `sumher` (not yet tested).
+- **conda:** LDSC (the Python 3 port), LAVA and Popcorn have no conda package,
+  so `-profile conda` is accepted only for `--methods sumher` and/or `mr` (not
+  yet tested). Use Docker, Apptainer or Singularity for the others.
 - **Clusters:** see [docs/usage.md § SLURM](docs/usage.md#5-running-on-a-slurm-cluster)
   for a SLURM config. `-resume` works as usual; changing a LAVA option re-runs
   only LAVA.
@@ -248,9 +250,9 @@ JSON `extra` column with `jsonlite::fromJSON`.
 
 ## Testing
 
-174 Python tests, 36 nf-test module tests, 16 function tests and 8 pipeline
-tests, including _oracle_ tests that run LDSC and LAVA directly and check that
-the pipeline gives the same numbers. `nf-core pipelines lint` and
+215 Python tests, 44 nf-test module tests, 20 function tests and 11 pipeline
+tests, including _oracle_ tests that run LDSC, LAVA and MendelianRandomization
+directly and check that the pipeline gives the same numbers. `nf-core pipelines lint` and
 `nf-core modules lint` report no failures. How to run them:
 [docs/validation.md](docs/validation.md).
 
@@ -261,6 +263,8 @@ the pipeline gives the same numbers. `nf-core pipelines lint` and
 | [usage.md](docs/usage.md)                             | samplesheet, all parameters, reference data, running on a SLURM cluster |
 | [cloud_oci.md](docs/cloud_oci.md)                     | running on an Oracle Cloud VM: setup step by step, with reasons         |
 | [output.md](docs/output.md)                           | every output file and column, status values                             |
+| [mr.md](docs/mr.md)                                   | Mendelian randomization: steps, defaults, effect units, results         |
+| [ldsc.md](docs/ldsc.md)                               | the LDSC Python 3 port: version, image, comparison with LDSC 1.0.1      |
 | [design.md](docs/design.md)                           | design decisions and their reasons                                      |
 | [validation.md](docs/validation.md)                   | test layers and how to run them                                         |
 | [bigagwas_comparison.md](docs/bigagwas_comparison.md) | comparison with BIGA results, used to test the pipeline                 |
@@ -276,7 +280,8 @@ We thank the developers of [BIGA](https://bigagwas.org) (Li et al. 2023,
 results were used to compare and test gencorr's results
 ([docs/bigagwas_comparison.md](docs/bigagwas_comparison.md)).
 
-If you use gencorr, please cite the tools it runs: LDSC
+If you use gencorr, please cite it with the version you ran (GitHub's _Cite
+this repository_ button, from [CITATION.cff](CITATION.cff)) and the tools it runs: LDSC
 (Bulik-Sullivan et al. 2015, [10.1038/ng.3211](https://doi.org/10.1038/ng.3211);
 [10.1038/ng.3406](https://doi.org/10.1038/ng.3406)), LAVA (Werme et al. 2022,
 [10.1038/s41588-022-01017-y](https://doi.org/10.1038/s41588-022-01017-y)),
@@ -284,4 +289,7 @@ SumHer (Speed & Balding 2019,
 [10.1038/s41588-018-0279-5](https://doi.org/10.1038/s41588-018-0279-5)),
 Popcorn (Brown et al. 2016,
 [10.1016/j.ajhg.2016.05.001](https://doi.org/10.1016/j.ajhg.2016.05.001)),
+MendelianRandomization (Yavorska & Burgess 2017,
+[10.1093/ije/dyx034](https://doi.org/10.1093/ije/dyx034)), PLINK 1.9 (Chang et
+al. 2015, [10.1186/s13742-015-0047-8](https://doi.org/10.1186/s13742-015-0047-8)),
 Nextflow and nf-core. Full list: [CITATIONS.md](CITATIONS.md).
