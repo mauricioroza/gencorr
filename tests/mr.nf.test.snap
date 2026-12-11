@@ -50,7 +50,7 @@
                     "python": "3.12.3"
                 },
                 "Workflow": {
-                    "mauricioroza/gencorr": "v0.1.0"
+                    "mauricioroza/gencorr": "v0.2.0dev"
                 }
             },
             [

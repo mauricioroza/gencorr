@@ -5,6 +5,7 @@
 [![Python tests](https://github.com/mauricioroza/gencorr/actions/workflows/python-tests.yml/badge.svg)](https://github.com/mauricioroza/gencorr/actions/workflows/python-tests.yml)
 [![nf-test](https://img.shields.io/badge/unit_tests-nf--test-337ab7.svg)](https://www.nf-test.com)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25107302.svg)](https://doi.org/10.5281/zenodo.25107302)
 
 [![Nextflow](https://img.shields.io/badge/version-%E2%89%A525.10.4-green?style=flat&logo=nextflow&logoColor=white&color=%230DC09D&link=https%3A%2F%2Fnextflow.io)](https://www.nextflow.io/)
 [![nf-core template version](https://img.shields.io/badge/nf--core_template-4.2.1-green?style=flat&logo=nfcore&logoColor=white&color=%2324B064&link=https%3A%2F%2Fnf-co.re)](https://github.com/nf-core/tools/releases/tag/4.2.1)
@@ -282,8 +283,10 @@ We thank the developers of [BIGA](https://bigagwas.org) (Li et al. 2023,
 results were used to compare and test gencorr's results
 ([docs/bigagwas_comparison.md](docs/bigagwas_comparison.md)).
 
-If you use gencorr, please cite it with the version you ran (GitHub's _Cite
-this repository_ button, from [CITATION.cff](CITATION.cff)) and the tools it runs: LDSC
+If you use gencorr, please cite it with the version you ran: every release is
+archived on Zenodo, [10.5281/zenodo.25107302](https://doi.org/10.5281/zenodo.25107302)
+(all versions; the record lists each version's own DOI, v0.1.0 is
+[10.5281/zenodo.25107303](https://doi.org/10.5281/zenodo.25107303)). Also cite the tools it runs: LDSC
 (Bulik-Sullivan et al. 2015, [10.1038/ng.3211](https://doi.org/10.1038/ng.3211);
 [10.1038/ng.3406](https://doi.org/10.1038/ng.3406)), LAVA (Werme et al. 2022,
 [10.1038/s41588-022-01017-y](https://doi.org/10.1038/s41588-022-01017-y)),

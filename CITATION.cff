@@ -13,6 +13,14 @@ authors:
     orcid: "https://orcid.org/0000-0003-2795-9193"
 version: 0.1.0
 date-released: "2026-12-11"
+doi: 10.5281/zenodo.25107302
+identifiers:
+  - type: doi
+    value: 10.5281/zenodo.25107302
+    description: Zenodo, all versions (resolves to the latest release)
+  - type: doi
+    value: 10.5281/zenodo.25107303
+    description: Zenodo, v0.1.0
 license: MIT
 repository-code: "https://github.com/mauricioroza/gencorr"
 keywords:

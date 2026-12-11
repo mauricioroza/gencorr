@@ -2,9 +2,15 @@
 
 ## How to cite
 
-gencorr has no DOI yet. Cite the repository and the version you ran
-(`pipeline_info/gencorr_software_versions.yml`, entry `Workflow`), e.g.
-_mauricioroza/gencorr v0.1.0, https://github.com/mauricioroza/gencorr_;
+Cite the version you ran (`pipeline_info/gencorr_software_versions.yml`, entry
+`Workflow`) with its Zenodo DOI. Every release is archived on Zenodo:
+
+- all versions: [10.5281/zenodo.25107302](https://doi.org/10.5281/zenodo.25107302)
+  (the record lists each version's own DOI)
+- v0.1.0: [10.5281/zenodo.25107303](https://doi.org/10.5281/zenodo.25107303)
+
+> Roza M. gencorr: global, local and cross-ancestry genetic correlation and Mendelian randomization from GWAS summary statistics (v0.1.0). Zenodo. 2026. doi: 10.5281/zenodo.25107303.
+
 [CITATION.cff](CITATION.cff) has the details (GitHub's _Cite this repository_).
 
 Please also cite the **methods** you ran and the **reference data** you used
